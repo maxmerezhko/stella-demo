@@ -1,0 +1,89 @@
+// Демо-версия для презентации: при первом открытии в браузере заполняет хостел вымышленными гостями,
+// персоналом и сменами. Подключается только в демо-сборке (deploy-demo.sh), в рабочей программе его нет.
+// Все имена, документы и телефоны выдуманы. Кнопка «Сбросить демо» возвращает исходную картину.
+'use strict';
+(function () {
+  const KEY = 'hostel.demo.v5';   // v5: настоящие сотрудники Stella и график смен — у всех демо пересоздаётся
+  const seeded = localStorage.getItem(KEY) && localStorage.getItem(STORE_KEY);
+  window.resetDemo = () => { localStorage.removeItem(STORE_KEY); localStorage.removeItem(KEY); sessionStorage.clear(); location.href = location.pathname; };
+  if (seeded) return;
+
+  const d0 = toDay(todayStr()), D = n => fromDay(d0 + n);
+  const iso = (dayOffset, hh, mm) => { const d = new Date(); d.setDate(d.getDate() + dayOffset); d.setHours(hh, mm, 0, 0); return d.toISOString(); };
+  const people = [
+    ['MÜLLER', 'ANNA', 'DE', 'Njemačka'], ['NOWAK', 'JAN', 'PL', 'Poljska'], ['LEE', 'SOO-JIN', 'KR', 'Koreja'], ['ROSSI', 'MARCO', 'IT', 'Italija'],
+    ['KIM', 'HANA', 'KR', 'Koreja'], ['SANTOS', 'LUIS', 'BR', 'Brazil'], ['DUBOIS', 'CLAIRE', 'FR', 'Francuska'], ['NOVÁK', 'PETR', 'CZ', 'Češka'],
+    ['BROWN', 'TOM', 'GB', 'Velika Britanija'], ['GARCÍA', 'ANA', 'ES', 'Španija'], ['SMITH', 'JOHN', 'US', 'SAD'], ['OLSEN', 'ERIK', 'NO', 'Norveška'],
+    ['TANAKA', 'YUKI', 'JP', 'Japan'], ['WEBER', 'LENA', 'DE', 'Njemačka'], ['COSTA', 'RUI', 'PT', 'Portugalija'], ['HORVAT', 'IVA', 'HR', 'Hrvatska'],
+    ['KOWALSKI', 'ADAM', 'PL', 'Poljska'], ['SILVA', 'BIA', 'BR', 'Brazil'], ['MOREAU', 'LUC', 'FR', 'Francuska'], ['JENSEN', 'MIA', 'DK', 'Danska'],
+    ['NAGY', 'ZOLTÁN', 'HU', 'Mađarska'], ['POPA', 'ANA', 'RO', 'Rumunija'], ['EVANS', 'KATE', 'AU', 'Australija'], ['BAUER', 'MAX', 'AT', 'Austrija'],
+    ['RICCI', 'GIA', 'IT', 'Italija'], ['MARTIN', 'NOAH', 'CA', 'Kanada'], ['YILMAZ', 'EMRE', 'TR', 'Turska'], ['IVANOVA', 'OLGA', 'KZ', 'Kazahstan'],
+  ];
+  const beds = allBeds();
+  // [кровать, с, по, статус, оплачено ночей, картон]
+  const plan = [
+    [0, -2, 2, 'in', 4, 1], [1, -1, 3, 'in', 1, 1], [2, -3, 1, 'in', 4, 1], [3, 0, 3, 'booked', 0, 0], [4, -2, 0, 'in', 2, 1],
+    [6, -1, 2, 'in', 3, 1], [7, -4, 1, 'in', 5, 1], [8, 0, 2, 'booked', 0, 0], [10, -2, 4, 'in', 2, 0], [11, -1, 1, 'in', 2, 1],
+    [13, -3, 0, 'in', 2, 1], [14, -1, 5, 'in', 6, 1], [16, -2, 2, 'in', 4, 1], [17, 0, 4, 'booked', 0, 0], [19, -5, 2, 'in', 7, 1],
+    [21, -1, 3, 'in', 0, 1], [33, -2, 1, 'in', 3, 1], [34, -1, 2, 'in', 3, 1], [36, -3, 3, 'in', 6, 1], [38, 0, 2, 'booked', 0, 0],
+    [40, -1, 0, 'in', 1, 1], [42, -2, 3, 'in', 5, 0], [44, 1, 4, 'booked', 0, 0], [46, -4, -1, 'out', 3, 1], [48, -1, 2, 'in', 3, 1],
+    [50, 2, 5, 'booked', 0, 0], [55, -2, 1, 'in', 3, 1], [57, 0, 3, 'booked', 0, 0],
+  ];
+  const price = b => b.room.private ? 4200 : b.room.beds >= 8 ? 1500 : 1800;
+  state.bookings = plan.filter(p => beds[p[0]]).map((p, i) => {
+    const [ln, fn, cc, country] = people[i % people.length], bed = beds[p[0]];
+    const eur = i % 9 === 4, pr = eur ? (bed.room.private ? 36 : 15) : price(bed);
+    return {
+      id: 'demo' + i, lastName: ln, firstName: fn, name: `${ln} ${fn}`, bed: bed.id, from: D(p[1]), to: D(p[2]), status: p[3],
+      price: pr, currency: eur ? 'EUR' : 'RSD', paid: pr * p[4], kartonAt: p[5] ? iso(p[1], 15, 10) : null,
+      sex: i % 2 ? 'M' : 'F', birthDate: `${1985 + (i * 3) % 15}-0${1 + i % 9}-1${i % 9}`, birthPlace: country, birthCountry: country, citizenship: country, homeAddress: country,
+      source: ['booking1', 'booking1', 'expedia', 'direct', 'booking2', 'booking1', 'walkin'][i % 7], docType: 'Пасош', docNumber: `${cc}${4810230 + i * 7919}`, phone: '', email: '',
+      entryDate: D(p[1]), entryPlace: !p[5] ? '' : i % 3 ? 'Aerodrom Nikola Tesla' : 'Batrovci',
+    };
+  });
+  // кто оплатил проживание полностью — оплатил и туристический налог
+  state.bookings.forEach(b => { if (b.currency === 'RSD' && b.paid && b.paid >= b.price * nightsOf(b)) b.paid += taxOf(b); });
+  state.blacklist = [{ id: 'bl1', name: 'PETROV KIRILL', doc: 'XX0000000', reason: 'oštećenje imovine, 2025', added: iso(-40, 12, 0) }];
+
+  // Персонал Stella (имена настоящие, PIN выдуманы): владелец 0000, Stefan 1111, Mirko 2222, Merjem 3333, Lazar 4444, Adam 5555, Maxim 6666.
+  const team = [['own', 'Vlasnik', 'owner', '0000'], ['ste', 'Stefan'], ['mir', 'Mirko'], ['mer', 'Merjem'], ['laz', 'Lazar'], ['ada', 'Adam'], ['max', 'Maxim']];
+  state.staff = team.map(([id, name, role = 'admin', pin], i) => ({ id: 's-' + id, name, role, pin: pin || String(i).repeat(4), created: iso(-30, 9, 0) }));
+  state.recovery = 'DEM-OST-ELA';
+  // График смен с 21.12.2026 (как в «Raspored smena» хостела): I 09–15, II 15–22, III 22–09
+  const R = { '2026-12-21': ['ste', 'mir', 'ada'], '2026-12-22': ['ste', 'laz', 'max'], '2026-12-23': ['mir', 'mer', 'max'], '2026-12-24': ['mir', 'mer', 'ada'],
+    '2026-12-25': ['mer', 'max', 'ada'], '2026-12-26': ['mer', 'mir', 'max'], '2026-12-27': ['mir', 'ada', 'max'] };
+  state.roster = Object.fromEntries(Object.entries(R).map(([k, v]) => [k, v.map(x => 's-' + x)]));
+  // смены в журнале идут по графику: вчера II смена (закрыта), сегодня I смена, и открыта та, что идёт сейчас
+  const ros = (off, i, def) => state.roster[D(off)]?.[i] || def;
+  const nm = id => state.staff.find(x => x.id === id).name, h = new Date().getHours();
+  const y = ros(-1, 1, 's-ada'), mor = ros(0, 0, 's-ste');
+  const cur = h < 9 ? { who: ros(-1, 2, 's-max'), off: -1, hh: 22 } : h < 15 ? { who: mor, off: 0, hh: 9 } : h < 22 ? { who: ros(0, 1, 's-mir'), off: 0, hh: 15 } : { who: ros(0, 2, 's-max'), off: 0, hh: 22 };
+  state.shifts = [{ id: 'sh1', staffId: y, start: iso(-1, 15, 0), end: iso(-1, 22, 0) }];
+  if (h >= 15) state.shifts.push({ id: 'sh2', staffId: mor, start: iso(0, 9, 0), end: iso(0, 15, 0) });
+  if (h >= 22) state.shifts.push({ id: 'sh4', staffId: ros(0, 1, 's-mir'), start: iso(0, 15, 0), end: iso(0, 22, 0) });
+  state.shifts.push({ id: 'sh3', staffId: cur.who, start: iso(cur.off, cur.hh, 0), end: null });
+  const ev = (sh, by, dayOff, hh, mm, type, b, extra = {}) => ({ at: iso(dayOff, hh, mm), type, id: b?.id, name: b ? b.name : extra.name, bed: b?.bed, cur: b?.currency, by, shift: sh, ...extra });
+  const bk = state.bookings, L = [];
+  L.push(ev('sh1', y, -1, 15, 0, 'shiftStart', null, { name: nm(y) }));
+  bk.filter(b => b.from === D(-1)).forEach((b, i) => { L.push(ev('sh1', y, -1, 15 + i % 5, 10 + i * 7 % 50, 'in', b)); if (b.paid) L.push(ev('sh1', y, -1, 15 + i % 5, 15 + i * 7 % 40, 'paid', b, { amount: b.paid })); });
+  bk.filter(b => b.status === 'booked').slice(0, 3).forEach((b, i) => L.push(ev('sh1', y, -1, 16 + i, 30, 'new', b)));
+  L.push(ev('sh1', y, -1, 22, 0, 'shiftEnd', null, { name: nm(y) }));
+  // утренние дела сегодня — в I смене (если она ещё идёт, это и есть открытая смена)
+  const ms = h >= 15 ? 'sh2' : 'sh3';
+  if (h >= 9) {
+    L.push(ev(ms, mor, 0, 9, 0, 'shiftStart', null, { name: nm(mor) }));
+    bk.filter(b => b.to === D(0) && b.status === 'in').slice(0, 1).forEach(b => L.push(ev(ms, mor, 0, 9, 40, 'paid', b, { amount: b.price })));
+    const out = bk.find(b => b.status === 'out'); if (out) L.push(ev(ms, mor, 0, 9, 55, 'out', out));
+    bk.filter(b => b.from === D(0) && b.status === 'in').forEach(b => L.push(ev(ms, mor, 0, 10, 20, 'in', b)));
+  }
+  if (h >= 15) L.push(ev('sh2', mor, 0, 15, 0, 'shiftEnd', null, { name: nm(mor) }));
+  if (h >= 22) { const m2 = ros(0, 1, 's-mir'); L.push(ev('sh4', m2, 0, 15, 0, 'shiftStart', null, { name: nm(m2) }), ev('sh4', m2, 0, 22, 0, 'shiftEnd', null, { name: nm(m2) })); }
+  if (h < 9 || h >= 15) L.push(ev('sh3', cur.who, cur.off, cur.hh, 0, 'shiftStart', null, { name: nm(cur.who) }));
+  state.log = L.sort((a, b) => a.at.localeCompare(b.at));
+
+  state.lastExport = new Date().toISOString();
+  save();
+  render();
+  localStorage.setItem(KEY, '1');
+  sessionStorage.removeItem('hostel.owner');
+})();

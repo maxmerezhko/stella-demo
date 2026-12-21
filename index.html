@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f5fbf">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Hostel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=1797862753">
+</head>
+<body>
+<!-- Подписи берутся из i18n.js по атрибутам data-i / data-i-ph / data-i-title. -->
+<header class="mast">
+  <button class="logo" id="go-home">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x=".5" y=".5" width="29" height="29" fill="none" stroke="#1c1e21"/><path d="M15 6.5l2.3 5.6 6 .4-4.6 3.9 1.5 5.9-5.2-3.2-5.1 3.2 1.4-5.9-4.6-3.9 6.1-.4z" fill="#8e2f25"/></svg>
+    <span class="w"><small data-i="brand"></small><b class="brand" id="brand-name"></b></span>
+  </button>
+  <nav class="views">
+    <button data-view="home" data-i="navHome"></button>
+    <button data-view="grid" data-i="navGrid"></button>
+  </nav>
+  <div class="dateline" id="dateline"></div>
+  <button class="shift-chip" id="shift-chip" data-open-shift></button>
+  <div class="right">
+    <div class="lang" id="lang"><button data-lang="sr">SR</button><button data-lang="ru">RU</button><button data-lang="en">EN</button></div>
+    <input class="search" id="search" type="search" autocomplete="off" data-i-ph="searchPh">
+    <button id="new-booking" class="primary" data-i="newGuest"></button>
+  </div>
+</header>
+
+<div id="backup-bar" hidden></div>
+
+<!-- Главный экран: собирается в home.js -->
+<main id="home-view" class="page"></main>
+
+<!-- Сетка коек -->
+<section id="grid-view" hidden>
+  <div class="toolbar">
+    <div class="month-nav">
+      <button id="prev" class="ghost" data-i-title="prevMonth">‹</button>
+      <h1 id="month-title"></h1>
+      <button id="next" class="ghost" data-i-title="nextMonth">›</button>
+      <button id="today" class="ghost" data-i="today"></button>
+    </div>
+    <div class="legend">
+      <span><i class="sw booked"></i><span data-i="legBooked"></span></span>
+      <span><i class="sw in"></i><span data-i="legIn"></span></span>
+      <span><i class="sw out"></i><span data-i="legOut"></span></span>
+      <span><i class="sw unpaid"></i><span data-i="legUnpaid"></span></span>
+    </div>
+    <span class="hint" data-i="hint"></span>
+  </div>
+  <div id="grid-wrap"><div id="grid"></div></div>
+</section>
+
+<!-- Кнопки администратора: на экране их нет, их нажимает окно «Админ» после кода. -->
+<div hidden>
+  <button id="rooms-btn"></button>
+  <button id="hostel-btn"></button>
+  <button id="export"></button>
+  <input id="import" type="file" accept="application/json">
+</div>
+
+<dialog id="booking-dialog">
+  <form method="dialog" id="booking-form">
+    <div class="card-head">
+      <h2 id="dlg-title"></h2>
+      <div class="place" id="place-info"></div>
+    </div>
+    <p class="warn" id="form-warn"></p>
+    <p class="et" id="et-info"></p>
+    <div class="card-grid">
+      <fieldset class="f-person">
+        <legend data-i="fsPerson"></legend>
+        <div class="row2">
+          <label><span data-i="lastName"></span> <input name="lastName" autocomplete="off"></label>
+          <label><span data-i="firstName"></span> <input name="firstName" autocomplete="off"></label>
+        </div>
+        <div class="row3b">
+          <label><span data-i="sex"></span>
+            <select name="sex"><option value=""></option><option value="M" data-i="sexM"></option><option value="F" data-i="sexF"></option></select>
+          </label>
+          <label><span data-i="birthDate"></span> <input type="date" name="birthDate"></label>
+          <label><span data-i="citizenship"></span> <input name="citizenship" autocomplete="off" data-i-ph="citizenshipPh"></label>
+        </div>
+        <div class="row2">
+          <label><span data-i="birthPlace"></span> <input name="birthPlace" autocomplete="off"></label>
+          <label><span data-i="birthCountry"></span> <input name="birthCountry" autocomplete="off"></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="f-contacts">
+        <legend data-i="fsContacts"></legend>
+        <label><span data-i="phone"></span> <input name="phone" type="tel" autocomplete="off"></label>
+        <label>WhatsApp / Telegram <input name="messenger" autocomplete="off"></label>
+        <label><span data-i="email"></span> <input name="email" type="email" autocomplete="off"></label>
+        <label><span data-i="homeAddress"></span> <input name="homeAddress" autocomplete="off"></label>
+        <label><span data-i="note"></span> <textarea name="note" rows="2"></textarea></label>
+      </fieldset>
+
+      <fieldset class="f-stay">
+        <legend data-i="fsStay"></legend>
+        <label><span data-i="bed"></span> <select name="bed"></select></label>
+        <div class="row2">
+          <label><span data-i="from"></span> <input type="date" name="from" required></label>
+          <label><span data-i="to"></span> <input type="date" name="to" required></label>
+        </div>
+        <div class="nights" id="nights-info"></div>
+        <label><span data-i="status"></span>
+          <select name="status">
+            <option value="booked" data-i="stBooked"></option>
+            <option value="in" data-i="stIn"></option>
+            <option value="out" data-i="stOut"></option>
+          </select>
+        </label>
+        <label><span data-i="srcL"></span> <select name="source"></select></label>
+        <div class="row3">
+          <label><span data-i="price"></span> <input type="number" name="price" min="0" step="1"></label>
+          <label><span data-i="currency"></span>
+            <select name="currency"><option>RSD</option><option>EUR</option><option>USD</option></select>
+          </label>
+          <label><span data-i="paid"></span> <input type="number" name="paid" min="0" step="1"></label>
+        </div>
+        <label class="check"><input type="checkbox" name="taxExempt"> <span data-i="taxExemptL"></span></label>
+        <div class="total" id="total-info"></div>
+      </fieldset>
+
+      <fieldset class="f-doc">
+        <legend data-i="fsDoc"></legend>
+        <div class="row2">
+          <label><span data-i="docType"></span>
+            <!-- значения — по-сербски кириллицей, так они печатаются в картоне -->
+            <select name="docType"><option value="Пасош" data-i="docPassport"></option><option value="Лична карта" data-i="docId"></option><option value="Друга исправа" data-i="docOther"></option></select>
+          </label>
+          <label><span data-i="docNumber"></span> <input name="docNumber" autocomplete="off"></label>
+        </div>
+        <label><span data-i="visa"></span> <input name="visa" autocomplete="off" data-i-ph="visaPh"></label>
+        <div class="row2">
+          <label><span data-i="entryDate"></span> <input type="date" name="entryDate"></label>
+          <label><span data-i="entryPlace"></span> <input name="entryPlace" autocomplete="off" data-i-ph="entryPlacePh"></label>
+        </div>
+        <label><span data-i="stayUntil"></span> <input type="date" name="stayUntil"></label>
+      </fieldset>
+    </div>
+    <p class="error" id="form-error"></p>
+    <div class="dlg-actions">
+      <button type="button" id="delete" class="danger" data-i="delete"></button>
+      <span class="spacer"></span>
+      <button type="button" id="print-karton" class="ghost" data-i="printKarton" data-i-title="printKartonT"></button>
+      <button type="button" id="cancel" class="ghost" data-i="cancel"></button>
+      <button type="submit" class="primary" data-i="save"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="rooms-dialog">
+  <div class="rooms-body">
+    <h2 data-i="roomsTitle"></h2>
+    <p class="muted" data-i="roomsHelp"></p>
+    <div id="rooms-editor"></div>
+    <button type="button" id="add-floor" class="ghost small" data-i="addFloor"></button>
+    <p class="error" id="rooms-error"></p>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button type="button" id="rooms-cancel" class="ghost" data-i="cancel"></button>
+      <button type="button" id="rooms-save" class="primary" data-i="save"></button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="hostel-dialog">
+  <form method="dialog" id="hostel-form" class="rooms-body">
+    <h2 data-i="hostelTitle"></h2>
+    <p class="muted" data-i="hostelHelp"></p>
+    <fieldset>
+      <label><span data-i="hName"></span> <input name="name" autocomplete="off" data-i-ph="hNamePh"></label>
+      <div class="row2">
+        <label><span data-i="hStreet"></span> <input name="street" autocomplete="off" data-i-ph="hStreetPh"></label>
+        <label><span data-i="hCity"></span> <input name="city" autocomplete="off" data-i-ph="hCityPh"></label>
+      </div>
+      <div class="row2">
+        <label><span data-i="hMun"></span> <input name="municipality" autocomplete="off" data-i-ph="hMunPh"></label>
+        <label><span data-i="hPhone"></span> <input name="phone" autocomplete="off"></label>
+      </div>
+      <label><span data-i="hSigner"></span> <input name="signer" autocomplete="off"></label>
+    </fieldset>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button type="button" id="hostel-cancel" class="ghost" data-i="cancel"></button>
+      <button type="submit" class="primary" data-i="save"></button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Упрощённые окна главного экрана -->
+<div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
+
+<!-- Сюда собирается белый картон перед печатью; на экране не виден. -->
+<div id="print-area"></div>
+
+<script src="i18n.js?v=1797862753"></script>
+<script src="app.js?v=1797862753"></script>
+<script src="demo.js?v=1797862753"></script>
+<script src="staff.js?v=1797862753"></script>
+<script src="report.js?v=1797862753"></script>
+<script src="plan.js?v=1797862753"></script>
+<script src="home.js?v=1797862753"></script>
+<script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');</script>
+<a class="demo-cmp" href="compare.html">Сравнить</a>
+<button class="demo-reset" onclick="if(confirm('Вернуть демо к исходному виду?'))resetDemo()">DEMO ↺</button>
+</body>
+</html>

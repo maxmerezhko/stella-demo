@@ -1,0 +1,400 @@
+// Языки интерфейса: sr (для работы и показа продукта), ru, en. Белый картон всегда печатается по-сербски с английским.
+// Выбор хранится в браузере под ключом hostel.lang (тот же ключ у макета главного экрана).
+'use strict';
+
+const LANGS = { sr: 'SR', ru: 'RU', en: 'EN' };
+const LOCALE = { sr: 'sr-Latn-RS', ru: 'ru-RU', en: 'en-GB' };
+// Язык из ссылки (?lang=sr|ru|en) главнее сохранённого: так ссылка для показа всегда открывается на нужном языке.
+const urlLang = new URLSearchParams(location.search).get('lang');
+if (LANGS[urlLang]) localStorage.setItem('hostel.lang', urlLang);
+let lang = LANGS[localStorage.getItem('hostel.lang')] ? localStorage.getItem('hostel.lang') : 'sr';
+
+const FORMS = {
+  sr: { bed: ['krevet', 'kreveta', 'kreveta'], night: ['noć', 'noći', 'noći'], room: ['soba', 'sobe', 'soba'], stay: ['boravak', 'boravka', 'boravaka'], floor: ['sprat', 'sprata', 'spratova'], guest: ['gost', 'gosta', 'gostiju'], shift: ['smena', 'smene', 'smena'] },
+  ru: { bed: ['кровать', 'кровати', 'кроватей'], night: ['ночь', 'ночи', 'ночей'], room: ['комната', 'комнаты', 'комнат'], stay: ['заселение', 'заселения', 'заселений'], floor: ['этаж', 'этажа', 'этажей'], guest: ['гость', 'гостя', 'гостей'], shift: ['смена', 'смены', 'смен'] },
+  en: { bed: ['bed', 'beds'], night: ['night', 'nights'], room: ['room', 'rooms'], stay: ['booking', 'bookings'], floor: ['floor', 'floors'], guest: ['guest', 'guests'], shift: ['shift', 'shifts'] },
+};
+// n + слово в нужной форме: P(5, 'bed') → «5 kreveta» / «5 кроватей» / «5 beds»
+function P(n, k) {
+  const f = FORMS[lang][k];
+  if (lang === 'en') return `${n} ${n === 1 ? f[0] : f[1]}`;
+  const i = (n % 10 === 1 && n % 100 !== 11) ? 0 : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 1 : 2;
+  return `${n} ${f[i]}`;
+}
+
+const STR = {
+  sr: {
+    title: 'Hostel', brand: 'Hostel',
+    prevMonth: 'Prethodni mesec', nextMonth: 'Sledeći mesec', today: 'Danas', newGuest: '+ Novi gost',
+    roomsBtn: 'Spratovi i sobe', roomsBtnT: 'Spratovi i sobe hostela', hostelBtn: 'Podaci hostela', hostelBtnT: 'Naziv i adresa hostela za beli karton',
+    export: 'Izvoz', exportT: 'Sačuvaj sve podatke u fajl', import: 'Uvoz', importT: 'Učitaj podatke iz fajla',
+    legBooked: 'Rezervacija', legIn: 'Prijavljen', legOut: 'Odjavljen', legUnpaid: 'Nije plaćeno',
+    hint: 'Prevucite mišem preko slobodnih polja kreveta da smestite gosta. Kliknite na traku da otvorite karticu.',
+    newGuestTitle: 'Novi gost',
+    fsPerson: 'Ime i prezime', lastName: 'Prezime', firstName: 'Ime', sex: 'Pol', sexM: 'M', sexF: 'Ž', birthDate: 'Datum rođenja',
+    citizenship: 'Državljanstvo', citizenshipPh: 'npr. Руска Федерација', birthPlace: 'Mesto rođenja', birthCountry: 'Država rođenja',
+    fsContacts: 'Kontakt', phone: 'Telefon', email: 'Email', homeAddress: 'Kućna adresa', note: 'Napomena',
+    fsStay: 'Boravak i plaćanje', bed: 'Krevet', from: 'Dolazak', to: 'Odlazak', status: 'Status',
+    stBooked: 'Rezervacija', stIn: 'Prijavljen', stOut: 'Odjavljen', price: 'Cena po noći', currency: 'Valuta', paid: 'Plaćeno',
+    fsDoc: 'Dokument i ulazak — za beli karton', docType: 'Dokument', docPassport: 'Pasoš', docId: 'Lična karta', docOther: 'Druga isprava',
+    docNumber: 'Broj dokumenta', visa: 'Viza: vrsta, broj, mesto izdavanja', visaPh: 'ako je potrebna',
+    entryDate: 'Datum ulaska u Srbiju', entryPlace: 'Mesto ulaska', entryPlacePh: 'npr. Аеродром Београд', stayUntil: 'Pravo boravka do',
+    delete: 'Obriši', printKarton: '🖨 Beli karton', printKartonT: 'Sačuvaj i odštampaj prijavu i potvrdu', cancel: 'Otkaži', save: 'Sačuvaj',
+    roomsTitle: 'Spratovi i sobe', roomsHelp: 'Navedite koje sobe su na kom spratu. Zajednička soba ima krevete, Private soba se izdaje cela.', addFloor: '+ Sprat',
+    hostelTitle: 'Podaci hostela', hostelHelp: 'Štampaju se u belom kartonu kao adresa boravka gosta.',
+    hName: 'Naziv', hNamePh: 'npr. Hostel Centar', hStreet: 'Ulica i broj', hStreetPh: 'npr. Кнез Михаилова 10', hCity: 'Grad / mesto', hCityPh: 'npr. Београд',
+    hMun: 'Opština', hMunPh: 'npr. Стари град', hPhone: 'Telefon hostela', hSigner: 'Ko potpisuje karton (ovlašćeno lice)',
+    floor: n => `${n}. sprat`, bedN: n => `krevet ${n}`, bedCap: 'Krevet', bedCapN: n => `Krevet ${n}`,
+    dormSize: n => `${n}-krevetna`, placePriv: (f, r) => `${f} · soba ${r} · Private (cela soba)`, placeDorm: (f, r, size, n) => `${f} · soba ${r} (${size}) · krevet ${n}`,
+    freeOf: (f, n) => `Slobodno ${f} od ${n}`, occupied: 'Zauzeto', occupiedOf: (b, n) => `Zauzeto ${b} od ${n}`, notPaidFull: 'Nije plaćeno u potpunosti',
+    errName: 'Unesite prezime ili ime gosta.', errDates: 'Datum odlaska mora biti posle datuma dolaska.', errBusy: (n, a, b) => `Krevet je zauzet: ${n}, ${a} → ${b}.`,
+    total: (t, c, p) => `Ukupno ${t} ${c}, plaćeno ${p}. `, debt: (d, c) => `Dug ${d} ${c}`, over: (d, c) => `Preplata ${d} ${c}`, paidFull: 'Plaćeno u potpunosti',
+    req: { lastName: 'prezime', firstName: 'ime', birthDate: 'datum rođenja', citizenship: 'državljanstvo', docNumber: 'broj dokumenta' },
+    needAddress: 'Adresa hostela nije uneta — potrebna je u kartonu kao adresa boravka. Uneti je sada?',
+    missing: l => `U kartici nije popunjeno: ${l}. Ipak štampati?`, cut: '✂ iseći — donji deo dati gostu', kartonTitle: n => `Karton ${n}`,
+    delConfirm: n => `Obrisati boravak gosta „${n}“?`,
+    floorNamePh: 'Naziv sprata', roomsCount: (r, b) => `${P(r, 'room')}, ${P(b, 'bed')}`, up: 'Pomeri sprat gore u listi', down: 'Pomeri sprat dole u listi',
+    delFloor: 'Obriši prazan sprat', roomNamePh: 'Broj / naziv', dorm: 'Zajednička', floorWord: 'sprat', moveFloor: 'Premesti na drugi sprat',
+    bedsShort: 'kreveta', delRoom: 'Obriši sobu', addRoom: '+ Soba',
+    errFloorName: 'Svaki sprat mora imati naziv.', errRoomName: 'Svaka soba mora imati broj ili naziv.', errNoRooms: 'Dodajte bar jednu sobu.',
+    cantRemove: (l, n, a, b) => `Ne može se ukloniti ${l}: tu je upisan gost ${n} (${a} → ${b})`, andMore: n => ` i još ${n}`, moveFirst: '. Prvo premestite ili obrišite te boravke.',
+    importConfirm: n => `Zameniti trenutne podatke podacima iz fajla (${P(n, 'stay')})?`, importBad: 'Ovo nije izvozni fajl hostela.',
+  },
+  ru: {
+    title: 'Хостел', brand: 'Хостел',
+    prevMonth: 'Предыдущий месяц', nextMonth: 'Следующий месяц', today: 'Сегодня', newGuest: '+ Новый гость',
+    roomsBtn: 'Этажи и комнаты', roomsBtnT: 'Этажи и комнаты хостела', hostelBtn: 'Данные хостела', hostelBtnT: 'Название и адрес хостела для белого картона',
+    export: 'Экспорт', exportT: 'Сохранить все данные в файл', import: 'Импорт', importT: 'Загрузить данные из файла',
+    legBooked: 'Бронь', legIn: 'Заселён', legOut: 'Выехал', legUnpaid: 'Не оплачено',
+    hint: 'Протяните мышью по свободным клеткам кровати, чтобы заселить гостя. Нажмите на полосу, чтобы открыть карточку.',
+    newGuestTitle: 'Новый гость',
+    fsPerson: 'ФИО', lastName: 'Фамилия', firstName: 'Имя', sex: 'Пол', sexM: 'М', sexF: 'Ж', birthDate: 'Дата рождения',
+    citizenship: 'Гражданство', citizenshipPh: 'для картона по-сербски: Руска Федерација', birthPlace: 'Место рождения', birthCountry: 'Страна рождения',
+    fsContacts: 'Контакты', phone: 'Телефон', email: 'Email', homeAddress: 'Домашний адрес', note: 'Заметка',
+    fsStay: 'Проживание и оплата', bed: 'Кровать', from: 'Заезд', to: 'Выезд', status: 'Статус',
+    stBooked: 'Бронь', stIn: 'Заселён', stOut: 'Выехал', price: 'Цена за ночь', currency: 'Валюта', paid: 'Оплачено',
+    fsDoc: 'Документ и въезд — для белого картона', docType: 'Документ', docPassport: 'Паспорт', docId: 'ID-карта', docOther: 'Другой документ',
+    docNumber: 'Номер документа', visa: 'Виза: вид, номер, где выдана', visaPh: 'если нужна',
+    entryDate: 'Дата въезда в Сербию', entryPlace: 'Место въезда', entryPlacePh: 'напр. Аеродром Београд', stayUntil: 'Право пребывания до',
+    delete: 'Удалить', printKarton: '🖨 Белый картон', printKartonT: 'Сохранить и напечатать пријаву и потврду', cancel: 'Отмена', save: 'Сохранить',
+    roomsTitle: 'Этажи и комнаты', roomsHelp: 'Укажите, какие комнаты на каком этаже. Общая комната — с кроватями, Private сдаётся целиком.', addFloor: '+ Этаж',
+    hostelTitle: 'Данные хостела', hostelHelp: 'Печатаются в белом картоне как адрес пребывания гостя. Пишите по-сербски.',
+    hName: 'Название', hNamePh: 'напр. Hostel Centar', hStreet: 'Улица и номер', hStreetPh: 'напр. Кнез Михаилова 10', hCity: 'Город', hCityPh: 'напр. Београд',
+    hMun: 'Община', hMunPh: 'напр. Стари град', hPhone: 'Телефон хостела', hSigner: 'Кто подписывает картон (ответственное лицо)',
+    floor: n => `${n} этаж`, bedN: n => `кровать ${n}`, bedCap: 'Кровать', bedCapN: n => `Кровать ${n}`,
+    dormSize: n => `${n}-местная`, placePriv: (f, r) => `${f} · комната ${r} · Private (вся комната)`, placeDorm: (f, r, size, n) => `${f} · комната ${r} (${size}) · кровать ${n}`,
+    freeOf: (f, n) => `Свободно ${f} из ${n}`, occupied: 'Занято', occupiedOf: (b, n) => `Занято ${b} из ${n}`, notPaidFull: 'Оплачено не полностью',
+    errName: 'Укажите фамилию или имя гостя.', errDates: 'Дата выезда должна быть позже даты заезда.', errBusy: (n, a, b) => `Кровать занята: ${n}, ${a} → ${b}.`,
+    total: (t, c, p) => `Итого ${t} ${c}, оплачено ${p}. `, debt: (d, c) => `Долг ${d} ${c}`, over: (d, c) => `Переплата ${d} ${c}`, paidFull: 'Оплачено полностью',
+    req: { lastName: 'фамилия', firstName: 'имя', birthDate: 'дата рождения', citizenship: 'гражданство', docNumber: 'номер документа' },
+    needAddress: 'Не заполнен адрес хостела — он нужен в картоне как адрес пребывания. Заполнить сейчас?',
+    missing: l => `В карточке не заполнено: ${l}. Печатать всё равно?`, cut: '✂ отрезать — нижнюю часть отдать гостю', kartonTitle: n => `Картон ${n}`,
+    delConfirm: n => `Удалить заселение «${n}»?`,
+    floorNamePh: 'Название этажа', roomsCount: (r, b) => `${P(r, 'room')}, ${P(b, 'bed')}`, up: 'Поднять этаж выше в списке', down: 'Опустить этаж ниже в списке',
+    delFloor: 'Удалить пустой этаж', roomNamePh: 'Номер / название', dorm: 'Общая', floorWord: 'этаж', moveFloor: 'Перенести на другой этаж',
+    bedsShort: 'мест', delRoom: 'Удалить комнату', addRoom: '+ Комната',
+    errFloorName: 'У каждого этажа должно быть название.', errRoomName: 'У каждой комнаты должен быть номер или название.', errNoRooms: 'Добавьте хотя бы одну комнату.',
+    cantRemove: (l, n, a, b) => `Нельзя убрать ${l}: там записан ${n} (${a} → ${b})`, andMore: n => ` и ещё ${n}`, moveFirst: '. Сначала переселите или удалите эти заселения.',
+    importConfirm: n => `Заменить текущие данные данными из файла (${P(n, 'stay')})?`, importBad: 'Это не файл экспорта хостела.',
+  },
+  en: {
+    title: 'Hostel', brand: 'Hostel',
+    prevMonth: 'Previous month', nextMonth: 'Next month', today: 'Today', newGuest: '+ New guest',
+    roomsBtn: 'Floors & rooms', roomsBtnT: 'The hostel’s floors and rooms', hostelBtn: 'Hostel details', hostelBtnT: 'Hostel name and address for the white karton',
+    export: 'Export', exportT: 'Save all data to a file', import: 'Import', importT: 'Load data from a file',
+    legBooked: 'Booked', legIn: 'Checked in', legOut: 'Checked out', legUnpaid: 'Not paid',
+    hint: 'Drag across free cells of a bed to book a guest. Click a bar to open the guest card.',
+    newGuestTitle: 'New guest',
+    fsPerson: 'Name', lastName: 'Surname', firstName: 'First name', sex: 'Sex', sexM: 'M', sexF: 'F', birthDate: 'Date of birth',
+    citizenship: 'Nationality', citizenshipPh: 'in Serbian for the karton, e.g. Немачка', birthPlace: 'Place of birth', birthCountry: 'Country of birth',
+    fsContacts: 'Contacts', phone: 'Phone', email: 'Email', homeAddress: 'Home address', note: 'Note',
+    fsStay: 'Stay & payment', bed: 'Bed', from: 'Check-in', to: 'Check-out', status: 'Status',
+    stBooked: 'Booked', stIn: 'Checked in', stOut: 'Checked out', price: 'Price per night', currency: 'Currency', paid: 'Paid',
+    fsDoc: 'Document & entry — for the white karton', docType: 'Document', docPassport: 'Passport', docId: 'ID card', docOther: 'Other document',
+    docNumber: 'Document number', visa: 'Visa: type, number, place of issue', visaPh: 'if needed',
+    entryDate: 'Date of entry to Serbia', entryPlace: 'Place of entry', entryPlacePh: 'e.g. Аеродром Београд', stayUntil: 'Allowed to stay until',
+    delete: 'Delete', printKarton: '🖨 White karton', printKartonT: 'Save and print the prijava and potvrda', cancel: 'Cancel', save: 'Save',
+    roomsTitle: 'Floors & rooms', roomsHelp: 'Say which rooms are on which floor. A dorm has beds; a Private room is let as a whole.', addFloor: '+ Floor',
+    hostelTitle: 'Hostel details', hostelHelp: 'Printed on the white karton as the guest’s address of stay. Write them in Serbian.',
+    hName: 'Name', hNamePh: 'e.g. Hostel Centar', hStreet: 'Street and number', hStreetPh: 'e.g. Кнез Михаилова 10', hCity: 'City / town', hCityPh: 'e.g. Београд',
+    hMun: 'Municipality', hMunPh: 'e.g. Стари град', hPhone: 'Hostel phone', hSigner: 'Who signs the karton (authorized person)',
+    floor: n => `Floor ${n}`, bedN: n => `bed ${n}`, bedCap: 'Bed', bedCapN: n => `Bed ${n}`,
+    dormSize: n => `${n}-bed dorm`, placePriv: (f, r) => `${f} · room ${r} · Private (whole room)`, placeDorm: (f, r, size, n) => `${f} · room ${r} (${size}) · bed ${n}`,
+    freeOf: (f, n) => `${f} of ${n} free`, occupied: 'Taken', occupiedOf: (b, n) => `${b} of ${n} taken`, notPaidFull: 'Not fully paid',
+    errName: 'Enter the guest’s surname or first name.', errDates: 'Check-out must be after check-in.', errBusy: (n, a, b) => `The bed is taken: ${n}, ${a} → ${b}.`,
+    total: (t, c, p) => `Total ${t} ${c}, paid ${p}. `, debt: (d, c) => `Owes ${d} ${c}`, over: (d, c) => `Overpaid ${d} ${c}`, paidFull: 'Fully paid',
+    req: { lastName: 'surname', firstName: 'first name', birthDate: 'date of birth', citizenship: 'nationality', docNumber: 'document number' },
+    needAddress: 'The hostel address is missing — the karton needs it as the address of stay. Fill it in now?',
+    missing: l => `Not filled in the card: ${l}. Print anyway?`, cut: '✂ cut here — give the bottom part to the guest', kartonTitle: n => `Karton ${n}`,
+    delConfirm: n => `Delete the booking of “${n}”?`,
+    floorNamePh: 'Floor name', roomsCount: (r, b) => `${P(r, 'room')}, ${P(b, 'bed')}`, up: 'Move floor up the list', down: 'Move floor down the list',
+    delFloor: 'Delete empty floor', roomNamePh: 'Number / name', dorm: 'Dorm', floorWord: 'floor', moveFloor: 'Move to another floor',
+    bedsShort: 'beds', delRoom: 'Delete room', addRoom: '+ Room',
+    errFloorName: 'Every floor needs a name.', errRoomName: 'Every room needs a number or name.', errNoRooms: 'Add at least one room.',
+    cantRemove: (l, n, a, b) => `Can’t remove ${l}: ${n} is booked there (${a} → ${b})`, andMore: n => ` and ${n} more`, moveFirst: '. Move or delete those bookings first.',
+    importConfirm: n => `Replace the current data with the file (${P(n, 'stay')})?`, importBad: 'This is not a hostel export file.',
+  },
+};
+const t = () => STR[lang];
+
+// Названия этажей по умолчанию («1. sprat», «1 этаж», «Floor 1») показываем на текущем языке; свои названия не трогаем.
+const AUTO_FLOOR = /^(?:(\d+)\. sprat|(\d+) этаж|Floor (\d+))$/;
+const floorName = f => { const m = AUTO_FLOOR.exec(f.name || ''); return m ? t().floor(m[1] || m[2] || m[3]) : f.name; };
+
+// Подписи в разметке: data-i — текст, data-i-ph — подсказка в поле, data-i-title — всплывающая подсказка.
+function applyStatic() {
+  const L = t();
+  document.documentElement.lang = lang === 'sr' ? 'sr-Latn' : lang;
+  document.title = L.title;
+  document.querySelectorAll('[data-i]').forEach(e => { e.textContent = L[e.dataset.i]; });
+  document.querySelectorAll('[data-i-ph]').forEach(e => { e.placeholder = L[e.dataset.iPh]; });
+  document.querySelectorAll('[data-i-title]').forEach(e => { e.title = L[e.dataset.iTitle]; });
+  document.querySelectorAll('#lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+}
+
+// ---------- главный экран
+Object.assign(STR.sr, {
+  navHome: 'Početna', navGrid: 'Raspored kreveta', searchPh: 'Traži gosta, sobu, pasoš…',
+  meta: (f, b) => `${P(f, 'floor')} · ${P(b, 'bed')}`,
+  pay: 'Plaćanja', payOwe: n => `duguje ${P(n, 'guest')}`, payNone: 'niko ne duguje', paidTodayS: s => `danas naplaćeno ${s}`,
+  guests: 'Gosti', inHostel: 'u hostelu', arrive: 'dolazi danas', leave: 'odlazi danas', noKarton: 'bez kartona',
+  rooms: 'Sobe', freeBeds: n => `slobodno noćas: ${P(n, 'bed')}`,
+  schemeT: 'Šema hostela', clickRoom: 'kliknite na sobu za goste', bothFloors: 'Svi spratovi',
+  lFree: 'slobodan krevet', lBusy: 'zauzet', lArr: 'dolazi tog dana', lDebt: 'dug', lRoomPart: 'soba delimično puna', lRoomFull: 'soba puna',
+  fFree: 'slobodnih kreveta te noći', fPriv: 'slobodne Private sobe', fBest: 'najviše slobodnih mesta',
+  hist: 'Istorija', histEmpty: 'Još nema događaja. Ovde će se pojavljivati prijave, odjave i plaćanja.',
+  nw: 'Nepoželjni gosti', onList: 'na listi', nwSub: 'Upozorenje u kartici gosta ako se ime ili dokument poklope',
+  admin: 'Admin', onlyCode: 'Samo uz kod', adminSub: 'sobe, podaci hostela, izvoz i uvoz',
+  brief: (a, d) => `${P(a, 'guest')} dolazi, ${P(d, 'guest')} odlazi danas.`, briefKarton: n => ` Beli karton nije odštampan: <b>${n}</b>.`, briefQuiet: 'Danas nema dolazaka ni odlazaka.',
+  ev: { new: r => `nova rezervacija, ${r}`, booked: r => `vraćeno u rezervaciju, ${r}`, in: r => `prijava, ${r}`, out: r => `odjava, ${r}`, paid: s => `plaćeno ${s}`, karton: () => 'beli karton odštampan', delete: r => `rezervacija obrisana, ${r}` },
+  payT: 'Plaćanja', payS: 'ko duguje i koliko', markPaid: 'Plaćeno', paidToday: 'Danas naplaćeno', nothing: 'nema',
+  gT: 'Gosti danas', gS: n => `${n} u hostelu`, gArr: n => `Dolaze danas · ${n}`, gLeave: n => `Odlaze danas · ${n}`, gKarton: n => `Bez belog kartona · ${n}`,
+  checkin: 'Prijavi', checkout: 'Odjavi', collect: 'Naplati', karton: 'Karton', left: 'odjavljen',
+  rT: 'Sobe', rS: (b, n) => `${b} od ${n} zauzeto noćas`, full: 'puna', freeN: n => `slobodno ${n}`,
+  room: n => `Soba ${n}`, priv: 'Private', occ: (b, n) => `${b}/${n} zauzeto`, until: d => `do ${d}`, free: 'Slobodno', place: 'Smesti', paidW: 'plaćeno', arrW: 'dolazi', debtW: 'dug',
+  hT: 'Istorija', hS: 'poslednje promene, najnovije prve',
+  nwT: 'Nepoželjni gosti', nwS: 'ne primamo ih ponovo', nwName: 'Prezime i ime', nwDoc: 'Broj dokumenta', nwReason: 'Razlog', nwAdd: 'Dodaj na listu', nwEmpty: 'Lista je prazna.', nwNote: 'Čuvajte samo ono što treba da se gost prepozna: ime, dokument, razlog u jednom redu.',
+  aT: 'Admin', aSet: 'smislite kod od 4 cifre', aEnter: 'unesite kod', aWrong: 'pogrešan kod', aOpen: 'otključano', aPin: 'Promeni kod', aLock: 'Zaključaj',
+  aNote: 'Kod čuva od slučajnih izmena. Pravu zaštitu daće server.',
+  searchT: q => `Pretraga: „${q}“`, searchNone: 'Ništa nije nađeno.',
+  blWarn: (n, r) => `Pažnja: gost je na listi nepoželjnih — ${n}${r ? ` (${r})` : ''}.`,
+});
+Object.assign(STR.ru, {
+  navHome: 'Главная', navGrid: 'Сетка коек', searchPh: 'Найти гостя, комнату, паспорт…',
+  meta: (f, b) => `${P(f, 'floor')} · ${P(b, 'bed')}`,
+  pay: 'Оплаты', payOwe: n => `должны ${P(n, 'guest')}`, payNone: 'никто не должен', paidTodayS: s => `сегодня получено ${s}`,
+  guests: 'Гости', inHostel: 'в хостеле', arrive: 'заезжают сегодня', leave: 'выезжают сегодня', noKarton: 'без картона',
+  rooms: 'Комнаты', freeBeds: n => `свободно на ночь: ${P(n, 'bed')}`,
+  schemeT: 'Схема хостела', clickRoom: 'нажмите на комнату, чтобы увидеть гостей', bothFloors: 'Все этажи',
+  lFree: 'свободная кровать', lBusy: 'занята', lArr: 'заезд в этот день', lDebt: 'долг', lRoomPart: 'комната занята частично', lRoomFull: 'комната полная',
+  fFree: 'свободных кроватей на эту ночь', fPriv: 'свободные Private', fBest: 'больше всего свободных мест',
+  hist: 'История', histEmpty: 'Событий пока нет. Здесь появятся заселения, выезды и оплаты.',
+  nw: 'Нежелательные гости', onList: 'в списке', nwSub: 'Карточка гостя предупредит, если совпадёт имя или документ',
+  admin: 'Админ', onlyCode: 'Только по коду', adminSub: 'комнаты, данные хостела, экспорт и импорт',
+  brief: (a, d) => `Сегодня заезжают ${P(a, 'guest')}, выезжают ${P(d, 'guest')}.`, briefKarton: n => ` Белый картон не напечатан: <b>${n}</b>.`, briefQuiet: 'Сегодня нет ни заездов, ни выездов.',
+  ev: { new: r => `новая бронь, ${r}`, booked: r => `снова бронь, ${r}`, in: r => `заселение, ${r}`, out: r => `выезд, ${r}`, paid: s => `оплачено ${s}`, karton: () => 'белый картон напечатан', delete: r => `бронь удалена, ${r}` },
+  payT: 'Оплаты', payS: 'кто должен и сколько', markPaid: 'Оплачено', paidToday: 'Получено сегодня', nothing: 'нет',
+  gT: 'Гости сегодня', gS: n => `${n} в хостеле`, gArr: n => `Заезжают сегодня · ${n}`, gLeave: n => `Выезжают сегодня · ${n}`, gKarton: n => `Без белого картона · ${n}`,
+  checkin: 'Заселить', checkout: 'Выселить', collect: 'Получить', karton: 'Картон', left: 'выехал',
+  rT: 'Комнаты', rS: (b, n) => `занято ${b} из ${n} на эту ночь`, full: 'полная', freeN: n => `свободно ${n}`,
+  room: n => `Комната ${n}`, priv: 'Private', occ: (b, n) => `занято ${b}/${n}`, until: d => `до ${d}`, free: 'Свободно', place: 'Заселить', paidW: 'оплачено', arrW: 'заезд', debtW: 'долг',
+  hT: 'История', hS: 'последние изменения, новые сверху',
+  nwT: 'Нежелательные гости', nwS: 'не заселяем повторно', nwName: 'Фамилия и имя', nwDoc: 'Номер документа', nwReason: 'Причина', nwAdd: 'Добавить в список', nwEmpty: 'Список пуст.', nwNote: 'Храните только то, что нужно, чтобы узнать гостя: имя, документ, причину одной строкой.',
+  aT: 'Админ', aSet: 'придумайте код из 4 цифр', aEnter: 'введите код', aWrong: 'неверный код', aOpen: 'открыто', aPin: 'Сменить код', aLock: 'Закрыть',
+  aNote: 'Код защищает от случайных изменений. Настоящую защиту даст сервер.',
+  searchT: q => `Поиск: «${q}»`, searchNone: 'Ничего не найдено.',
+  blWarn: (n, r) => `Внимание: гость в списке нежелательных — ${n}${r ? ` (${r})` : ''}.`,
+});
+Object.assign(STR.en, {
+  navHome: 'Home', navGrid: 'Bed grid', searchPh: 'Find a guest, room, passport…',
+  meta: (f, b) => `${P(f, 'floor')} · ${P(b, 'bed')}`,
+  pay: 'Payments', payOwe: n => `${P(n, 'guest')} owe`, payNone: 'nobody owes', paidTodayS: s => `taken today ${s}`,
+  guests: 'Guests', inHostel: 'in the hostel', arrive: 'arriving today', leave: 'leaving today', noKarton: 'no karton',
+  rooms: 'Rooms', freeBeds: n => `free tonight: ${P(n, 'bed')}`,
+  schemeT: 'Hostel map', clickRoom: 'click a room to see its guests', bothFloors: 'All floors',
+  lFree: 'free bed', lBusy: 'taken', lArr: 'arriving that day', lDebt: 'owes', lRoomPart: 'room partly full', lRoomFull: 'room full',
+  fFree: 'beds free that night', fPriv: 'private rooms free', fBest: 'most free beds',
+  hist: 'History', histEmpty: 'No events yet. Check-ins, check-outs and payments will show up here.',
+  nw: 'Not welcome', onList: 'on the list', nwSub: 'The guest card warns you if a name or document matches',
+  admin: 'Admin', onlyCode: 'Code only', adminSub: 'rooms, hostel details, export and import',
+  brief: (a, d) => `${P(a, 'guest')} arriving, ${P(d, 'guest')} leaving today.`, briefKarton: n => ` White karton not printed: <b>${n}</b>.`, briefQuiet: 'No arrivals or departures today.',
+  ev: { new: r => `new booking, ${r}`, booked: r => `back to booked, ${r}`, in: r => `checked in, ${r}`, out: r => `checked out, ${r}`, paid: s => `paid ${s}`, karton: () => 'white karton printed', delete: r => `booking deleted, ${r}` },
+  payT: 'Payments', payS: 'who owes and how much', markPaid: 'Paid', paidToday: 'Taken today', nothing: 'none',
+  gT: 'Guests today', gS: n => `${n} in the hostel`, gArr: n => `Arriving today · ${n}`, gLeave: n => `Leaving today · ${n}`, gKarton: n => `No white karton · ${n}`,
+  checkin: 'Check in', checkout: 'Check out', collect: 'Collect', karton: 'Karton', left: 'left',
+  rT: 'Rooms', rS: (b, n) => `${b} of ${n} taken tonight`, full: 'full', freeN: n => `${n} free`,
+  room: n => `Room ${n}`, priv: 'Private', occ: (b, n) => `${b}/${n} taken`, until: d => `until ${d}`, free: 'Free', place: 'Book', paidW: 'paid', arrW: 'arriving', debtW: 'owes',
+  hT: 'History', hS: 'latest changes, newest first',
+  nwT: 'Not welcome', nwS: 'we don’t take them again', nwName: 'Surname and name', nwDoc: 'Document number', nwReason: 'Reason', nwAdd: 'Add to the list', nwEmpty: 'The list is empty.', nwNote: 'Keep only what you need to recognise the guest: name, document, a one-line reason.',
+  aT: 'Admin', aSet: 'choose a 4-digit code', aEnter: 'enter the code', aWrong: 'wrong code', aOpen: 'unlocked', aPin: 'Change code', aLock: 'Lock',
+  aNote: 'The code guards against accidental changes. Real protection will come with a server.',
+  searchT: q => `Search: “${q}”`, searchNone: 'Nothing found.',
+  blWarn: (n, r) => `Warning: this guest is on the not-welcome list — ${n}${r ? ` (${r})` : ''}.`,
+});
+
+// ---------- персонал и смены
+Object.assign(STR.ru, {
+  shift: 'Смена', since: t => `с ${t}`, shiftNone: 'смена не открыта', shiftOpenHint: 'нажмите, чтобы начать', setupHint: 'настройте персонал и коды',
+  stMoney: 'принято денег', stIn: 'Заселил', stOut: 'Выселил', stNew: 'Новых броней', stKarton: 'Картонов', stEvents: 'Что сделано за смену',
+  setupT: 'Первый запуск', setupS: 'сначала — владелец', ownerName: 'Имя владельца', next: 'Дальше',
+  setupNote: 'Владелец добавляет администраторов, сбрасывает им забытые коды и видит статистику каждого. После кода программа покажет код восстановления — его нужно записать.',
+  whoWorks: 'Кто сейчас работает?', pickName: 'выберите себя и введите свой код', roleOwner: 'владелец', roleAdmin: 'администратор', pinNone: 'код не задан',
+  forgot: 'Забыли код?', recPendingNote: 'Код восстановления ещё не записан.', recBtn: 'Код восстановления', closeShift: 'Закрыть смену', settings: 'Настройки',
+  pinOwner: 'код владельца', pinSet: n => `${n}: придумайте код из 4 цифр`, pinConfirm: 'повторите код', pinEnter: n => `${n}: введите код`, codeT: 'Код',
+  pinMismatch: 'коды не совпали, придумайте заново', pinWrong: 'неверный код',
+  forgotT: 'Забыли код',
+  forgotAdmin: '<b>Администратор.</b> Попросите владельца: Настройки → Персонал → ваше имя → «Сбросить код». При следующем входе вы придумаете новый. История и статистика сохраняются.',
+  forgotOwner: '<b>Владелец.</b> Введите код восстановления, который вы записали при первом запуске. После этого задайте новый код — старый код восстановления перестанет действовать, программа выдаст новый.',
+  recPh: 'Код восстановления, например K7M-2QX-9PD', recWrong: 'Код восстановления не подходит.',
+  recT: 'Код восстановления', recS: 'для владельца, если он забудет свой код',
+  recText: 'Запишите его на бумаге или распечатайте и храните отдельно от ресепшена, не в этом компьютере. Без него забытый код владельца можно вернуть только из файла экспорта.',
+  recPrint: 'Распечатать', recDone: 'Я записал',
+  shiftDoneT: 'Смена закрыта', printReport: 'Печать отчёта', done: 'Готово',
+  setT: 'Настройки', ownerMode: 'вход по коду владельца', staffBtn: 'Персонал и смены', lockSet: 'Закрыть настройки',
+  aNote: 'Код защищает от случайных нажатий и подписывает действия: данные пока хранятся в этом браузере. Делайте экспорт раз в неделю.',
+  staffT: 'Персонал', staffS: 'нажмите на имя — смены, деньги, история', shiftsN: n => P(n, 'shift'), staffName: 'Имя', addStaff: 'Добавить',
+  staffNote: 'Новый сотрудник придумает свой код при первом входе. Удалённый сотрудник остаётся в истории.',
+  shiftsT: 'Смены', openNow: 'идёт сейчас', resetPin: 'Сбросить код', remove: 'Удалить',
+  all: 'Все', noShift: 'без смены',
+  resetConfirm: n => `Сбросить код для ${n}? При следующем входе он придумает новый.`, lastOwner: 'Нельзя удалить единственного владельца.',
+  onShiftNow: 'Сначала закройте смену этого сотрудника.', removeConfirm: n => `Удалить ${n} из персонала? Его смены и история останутся.`,
+  hostelTitle: 'Хостел', repT: 'Отчёт смены', repTime: 'Время', repSign: 'Подпись', dur: (h, m) => `${h} ч ${m} мин`, ownerDefault: 'Владелец',
+});
+Object.assign(STR.ru.ev, { shiftStart: () => 'начал смену', shiftEnd: () => 'закрыл смену' });
+
+Object.assign(STR.en, {
+  shift: 'Shift', since: t => `since ${t}`, shiftNone: 'no shift open', shiftOpenHint: 'tap to start', setupHint: 'set up staff and codes',
+  stMoney: 'money taken', stIn: 'Checked in', stOut: 'Checked out', stNew: 'New bookings', stKarton: 'Kartons', stEvents: 'Done this shift',
+  setupT: 'First start', setupS: 'the owner first', ownerName: "Owner's name", next: 'Next',
+  setupNote: 'The owner adds receptionists, resets their forgotten codes and sees everyone’s figures. After the code you will get a recovery code — write it down.',
+  whoWorks: 'Who is working now?', pickName: 'pick yourself and enter your code', roleOwner: 'owner', roleAdmin: 'receptionist', pinNone: 'no code yet',
+  forgot: 'Forgot the code?', recPendingNote: 'The recovery code is not written down yet.', recBtn: 'Recovery code', closeShift: 'Close shift', settings: 'Settings',
+  pinOwner: "owner's code", pinSet: n => `${n}: choose a 4-digit code`, pinConfirm: 'repeat the code', pinEnter: n => `${n}: enter your code`, codeT: 'Code',
+  pinMismatch: 'codes did not match, choose again', pinWrong: 'wrong code',
+  forgotT: 'Forgot the code',
+  forgotAdmin: '<b>Receptionist.</b> Ask the owner: Settings → Staff → your name → “Reset code”. Next time you will choose a new one. History and figures are kept.',
+  forgotOwner: '<b>Owner.</b> Enter the recovery code you wrote down at first start, then choose a new code. The old recovery code stops working and you get a new one.',
+  recPh: 'Recovery code, e.g. K7M-2QX-9PD', recWrong: 'The recovery code does not match.',
+  recT: 'Recovery code', recS: 'for the owner, if the code is forgotten',
+  recText: 'Write it on paper or print it and keep it away from the reception desk, not on this computer. Without it a forgotten owner code can only be restored from an export file.',
+  recPrint: 'Print', recDone: 'I wrote it down',
+  shiftDoneT: 'Shift closed', printReport: 'Print report', done: 'Done',
+  setT: 'Settings', ownerMode: "signed in with the owner's code", staffBtn: 'Staff and shifts', lockSet: 'Close settings',
+  aNote: 'Codes prevent accidental changes and sign every action; the data still lives in this browser. Export once a week.',
+  staffT: 'Staff', staffS: 'tap a name — shifts, money, history', shiftsN: n => P(n, 'shift'), staffName: 'Name', addStaff: 'Add',
+  staffNote: 'A new person chooses their code on first sign-in. Removed staff stay in the history.',
+  shiftsT: 'Shifts', openNow: 'open now', resetPin: 'Reset code', remove: 'Remove',
+  all: 'All', noShift: 'no shift',
+  resetConfirm: n => `Reset the code for ${n}? They will choose a new one next time.`, lastOwner: 'You cannot remove the only owner.',
+  onShiftNow: "Close this person's shift first.", removeConfirm: n => `Remove ${n} from staff? Their shifts and history stay.`,
+  hostelTitle: 'Hostel', repT: 'Shift report', repTime: 'Time', repSign: 'Signature', dur: (h, m) => `${h} h ${m} min`, ownerDefault: 'Owner',
+});
+Object.assign(STR.en.ev, { shiftStart: () => 'started the shift', shiftEnd: () => 'closed the shift' });
+
+Object.assign(STR.sr, {
+  shift: 'Smena', since: t => `od ${t}`, shiftNone: 'smena nije otvorena', shiftOpenHint: 'kliknite da počnete', setupHint: 'podesite osoblje i kodove',
+  stMoney: 'primljeno novca', stIn: 'Prijavio', stOut: 'Odjavio', stNew: 'Novih rezervacija', stKarton: 'Kartona', stEvents: 'Urađeno u smeni',
+  setupT: 'Prvo pokretanje', setupS: 'prvo vlasnik', ownerName: 'Ime vlasnika', next: 'Dalje',
+  setupNote: 'Vlasnik dodaje recepcionere, resetuje im zaboravljene kodove i vidi statistiku svakog. Posle koda program će pokazati kod za oporavak — zapišite ga.',
+  whoWorks: 'Ko sada radi?', pickName: 'izaberite sebe i unesite svoj kod', roleOwner: 'vlasnik', roleAdmin: 'recepcioner', pinNone: 'kod nije postavljen',
+  forgot: 'Zaboravili ste kod?', recPendingNote: 'Kod za oporavak još nije zapisan.', recBtn: 'Kod za oporavak', closeShift: 'Zatvori smenu', settings: 'Podešavanja',
+  pinOwner: 'kod vlasnika', pinSet: n => `${n}: smislite kod od 4 cifre`, pinConfirm: 'ponovite kod', pinEnter: n => `${n}: unesite kod`, codeT: 'Kod',
+  pinMismatch: 'kodovi se ne poklapaju, smislite ponovo', pinWrong: 'pogrešan kod',
+  forgotT: 'Zaboravljen kod',
+  forgotAdmin: '<b>Recepcioner.</b> Zamolite vlasnika: Podešavanja → Osoblje → vaše ime → „Resetuj kod”. Pri sledećem ulasku smislićete novi. Istorija i statistika ostaju.',
+  forgotOwner: '<b>Vlasnik.</b> Unesite kod za oporavak koji ste zapisali pri prvom pokretanju, zatim postavite novi kod. Stari kod za oporavak prestaje da važi i dobijate novi.',
+  recPh: 'Kod za oporavak, npr. K7M-2QX-9PD', recWrong: 'Kod za oporavak nije ispravan.',
+  recT: 'Kod za oporavak', recS: 'za vlasnika, ako zaboravi svoj kod',
+  recText: 'Zapišite ga na papir ili odštampajte i čuvajte odvojeno od recepcije, ne na ovom računaru. Bez njega se zaboravljen kod vlasnika vraća samo iz fajla izvoza.',
+  recPrint: 'Štampaj', recDone: 'Zapisao sam',
+  shiftDoneT: 'Smena zatvorena', printReport: 'Štampaj izveštaj', done: 'Gotovo',
+  setT: 'Podešavanja', ownerMode: 'ulaz kodom vlasnika', staffBtn: 'Osoblje i smene', lockSet: 'Zatvori podešavanja',
+  aNote: 'Kodovi štite od slučajnih promena i potpisuju svaku radnju; podaci su i dalje u ovom pregledaču. Radite izvoz jednom nedeljno.',
+  staffT: 'Osoblje', staffS: 'kliknite na ime — smene, novac, istorija', shiftsN: n => P(n, 'shift'), staffName: 'Ime', addStaff: 'Dodaj',
+  staffNote: 'Novi zaposleni smišlja svoj kod pri prvom ulasku. Uklonjeni zaposleni ostaju u istoriji.',
+  shiftsT: 'Smene', openNow: 'traje sada', resetPin: 'Resetuj kod', remove: 'Ukloni',
+  all: 'Svi', noShift: 'bez smene',
+  resetConfirm: n => `Resetovati kod za ${n}? Pri sledećem ulasku smisliće novi.`, lastOwner: 'Ne možete ukloniti jedinog vlasnika.',
+  onShiftNow: 'Prvo zatvorite smenu ovog zaposlenog.', removeConfirm: n => `Ukloniti ${n} iz osoblja? Smene i istorija ostaju.`,
+  hostelTitle: 'Hostel', repT: 'Izveštaj smene', repTime: 'Vreme', repSign: 'Potpis', dur: (h, m) => `${h} č ${m} min`, ownerDefault: 'Vlasnik',
+});
+Object.assign(STR.sr.ev, { shiftStart: () => 'započeo smenu', shiftEnd: () => 'zatvorio smenu' });
+
+// ---------- служебный редактор плана этажей (#servis-plan)
+Object.assign(STR.ru, {
+  back: '← Главная', planT: 'План этажей', planHint: 'перетаскивайте мышью, размер — за уголок; клетка ≈ 1 м',
+  unplaced: 'Не на плане', allPlaced: 'все комнаты на плане', addFix: 'Добавить', fSize: 'Размер этажа, клеток',
+  selT: 'Выбрано', selNone: 'нажмите на элемент плана', labelLbl: 'Подпись', wLbl: 'ширина', hLbl: 'глубина',
+  removeFromPlan: 'Убрать с плана', del: 'Удалить', autoBtn: 'Расставить заново автоматически',
+  autoConfirm: 'Расставить комнаты этого этажа автоматически? Текущая расстановка пропадёт.',
+  fixK: { corr: 'Коридор', stairs: 'Лестница', wc: 'Санузел', kitchen: 'Кухня', reception: 'Ресепшен', other: 'Другое' },
+});
+Object.assign(STR.en, {
+  back: '← Home', planT: 'Floor plan', planHint: 'drag with the mouse, resize by the corner; one cell ≈ 1 m',
+  unplaced: 'Not on the plan', allPlaced: 'all rooms are placed', addFix: 'Add', fSize: 'Floor size, cells',
+  selT: 'Selected', selNone: 'click an element of the plan', labelLbl: 'Label', wLbl: 'width', hLbl: 'depth',
+  removeFromPlan: 'Remove from plan', del: 'Delete', autoBtn: 'Re-arrange automatically',
+  autoConfirm: 'Arrange the rooms of this floor automatically? The current layout will be lost.',
+  fixK: { corr: 'Corridor', stairs: 'Stairs', wc: 'WC', kitchen: 'Kitchen', reception: 'Reception', other: 'Other' },
+});
+Object.assign(STR.sr, {
+  back: '← Početna', planT: 'Plan spratova', planHint: 'prevlačite mišem, veličina — za ugao; polje ≈ 1 m',
+  unplaced: 'Nije na planu', allPlaced: 'sve sobe su na planu', addFix: 'Dodaj', fSize: 'Veličina sprata, polja',
+  selT: 'Izabrano', selNone: 'kliknite na element plana', labelLbl: 'Natpis', wLbl: 'širina', hLbl: 'dubina',
+  removeFromPlan: 'Ukloni sa plana', del: 'Obriši', autoBtn: 'Rasporedi ponovo automatski',
+  autoConfirm: 'Automatski rasporediti sobe ovog sprata? Trenutni raspored će nestati.',
+  fixK: { corr: 'Hodnik', stairs: 'Stepenište', wc: 'Toalet', kitchen: 'Kuhinja', reception: 'Recepcija', other: 'Ostalo' },
+});
+
+Object.assign(STR.ru, { rnLbl: 'Номер комнаты', rtLbl: 'тип', rbLbl: 'кроватей', planBedBusy: (n, a, b) => `Нельзя убрать кровать: на ней ${n} (${a} – ${b}). Сначала перенесите гостя в сетке коек.` });
+Object.assign(STR.en, { rnLbl: 'Room number', rtLbl: 'type', rbLbl: 'beds', planBedBusy: (n, a, b) => `Cannot remove the bed: ${n} is booked on it (${a} – ${b}). Move the guest in the bed grid first.` });
+Object.assign(STR.sr, { rnLbl: 'Broj sobe', rtLbl: 'tip', rbLbl: 'kreveta', planBedBusy: (n, a, b) => `Krevet se ne može ukloniti: na njemu je ${n} (${a} – ${b}). Prvo premestite gosta u rasporedu.` });
+Object.assign(STR.ru, { trimBtn: 'Подогнать этаж под комнаты' });
+Object.assign(STR.en, { trimBtn: 'Fit the floor to the rooms' });
+Object.assign(STR.sr, { trimBtn: 'Prilagodi sprat sobama' });
+
+// боравишна такса в карточке гостя
+Object.assign(STR.sr, { taxExemptL: 'Oslobođen boravišne takse', stayLine: (n, p, s, c) => `Smeštaj: ${n} × ${p} = ${s} ${c}`, taxLine: (n, s) => `Boravišna taksa (${P(n, 'night')}): ${s} RSD`, taxSep: (n, s) => `Boravišna taksa (${P(n, 'night')}): ${s} RSD — naplatiti posebno u dinarima`, taxFree: 'Boravišna taksa: oslobođen', taxChild: 'Boravišna taksa: dete do 7 godina, ne plaća' });
+Object.assign(STR.ru, { taxExemptL: 'Освобождён от туристического налога', stayLine: (n, p, s, c) => `Проживание: ${n} × ${p} = ${s} ${c}`, taxLine: (n, s) => `Туристический налог (${P(n, 'night')}): ${s} RSD`, taxSep: (n, s) => `Туристический налог (${P(n, 'night')}): ${s} RSD — взять отдельно в динарах`, taxFree: 'Туристический налог: освобождён', taxChild: 'Туристический налог: ребёнок до 7 лет, не платит' });
+Object.assign(STR.en, { taxExemptL: 'Exempt from tourist tax', stayLine: (n, p, s, c) => `Stay: ${n} × ${p} = ${s} ${c}`, taxLine: (n, s) => `Tourist tax (${P(n, 'night')}): ${s} RSD`, taxSep: (n, s) => `Tourist tax (${P(n, 'night')}): ${s} RSD — collect separately in dinars`, taxFree: 'Tourist tax: exempt', taxChild: 'Tourist tax: child under 7, free' });
+// Источник брони, площадки и отчёт за месяц (report.js)
+Object.assign(STR.sr, { srcL: 'Izvor rezervacije', srcDirect: 'Direktno', srcWalkin: 'Sa ulice', repBtn: 'Mesečni izveštaj', repT: 'Izveštaj za mesec', repS: 'popunjenost, prihod po kanalima, boravišna taksa',
+  repOccL: 'Popunjenost', repOcc: (o, c) => `${o} od ${c} noćenja`, repRev: 'prihod od smeštaja', repCom: 'provizije sajtova', repPaid: 'primljeno u mesecu', repByCh: 'Po kanalima prodaje',
+  thCh: 'Kanal', thStays: 'Gostiju', thNights: 'Noćenja', thRev: 'Prihod', thPct: 'Provizija, %', thCom: 'Provizija', thNet: 'Ostaje', thAll: 'Ukupno',
+  repTax: 'Boravišna taksa', taxGuests: 'Gostiju koji plaćaju', taxChildN: n => `od toga ${n} dece 7–14, pola iznosa`, taxNights: 'Noćenja', taxFreeN: 'Oslobođeni i deca do 7', taxSum: 'Za uplatu',
+  repTaxNote: 'Taksa je za noćenja u ovom mesecu, i za goste koji plaćaju u evrima.', repNote: 'Prihod se deli po noćenjima: boravak preko kraja meseca ulazi u oba meseca. Provizija se računa od cene smeštaja bez takse.',
+  repNone: 'U ovom mesecu nema noćenja.', repPrint: 'Štampaj izveštaj', chBtn: 'Kanali i provizije', chT: 'Kanali prodaje', chS: 'odakle dolaze gosti i koliko uzima svaki sajt',
+  chName: 'Naziv', chShort: 'Oznaka', chPct: 'Provizija, %', chAdd: 'Dodaj kanal', chNew: 'Novi kanal', chUsed: 'Ovaj kanal ima rezervacije i ne može se obrisati.',
+  chNote: 'Oznaka (do 3 slova) se vidi na traci gosta u tabeli. Proviziju proverite u ugovoru sa sajtom.' });
+Object.assign(STR.ru, { srcL: 'Откуда бронь', srcDirect: 'Напрямую', srcWalkin: 'С улицы', repBtn: 'Отчёт за месяц', repT: 'Отчёт за месяц', repS: 'загрузка, выручка по площадкам, туристический налог',
+  repOccL: 'Загрузка', repOcc: (o, c) => `${o} из ${c} ночей`, repRev: 'выручка за проживание', repCom: 'комиссии площадок', repPaid: 'получено за месяц', repByCh: 'По площадкам',
+  thCh: 'Площадка', thStays: 'Гостей', thNights: 'Ночей', thRev: 'Выручка', thPct: 'Комиссия, %', thCom: 'Комиссия', thNet: 'Остаётся', thAll: 'Всего',
+  repTax: 'Туристический налог', taxGuests: 'Гостей, которые платят', taxChildN: n => `из них ${n} детей 7–14, половина суммы`, taxNights: 'Ночей', taxFreeN: 'Освобождены и дети до 7', taxSum: 'К уплате',
+  repTaxNote: 'Налог за ночи этого месяца, включая гостей, которые платят в евро.', repNote: 'Выручка делится по ночам: проживание через конец месяца попадает в оба месяца. Комиссия считается от цены проживания без налога.',
+  repNone: 'В этом месяце ночей нет.', repPrint: 'Печать отчёта', chBtn: 'Площадки и комиссии', chT: 'Площадки продаж', chS: 'откуда приходят гости и сколько берёт каждый сайт',
+  chName: 'Название', chShort: 'Метка', chPct: 'Комиссия, %', chAdd: 'Добавить площадку', chNew: 'Новая площадка', chUsed: 'У этой площадки есть брони, её нельзя удалить.',
+  chNote: 'Метка (до 3 букв) видна на полоске гостя в сетке. Комиссию сверьте с договором площадки.' });
+Object.assign(STR.en, { srcL: 'Booking source', srcDirect: 'Direct', srcWalkin: 'Walk-in', repBtn: 'Monthly report', repT: 'Monthly report', repS: 'occupancy, revenue by channel, tourist tax',
+  repOccL: 'Occupancy', repOcc: (o, c) => `${o} of ${c} bed-nights`, repRev: 'room revenue', repCom: 'channel commissions', repPaid: 'received this month', repByCh: 'By channel',
+  thCh: 'Channel', thStays: 'Guests', thNights: 'Nights', thRev: 'Revenue', thPct: 'Commission, %', thCom: 'Commission', thNet: 'Net', thAll: 'Total',
+  repTax: 'Tourist tax', taxGuests: 'Paying guests', taxChildN: n => `incl. ${n} children 7–14, half rate`, taxNights: 'Nights', taxFreeN: 'Exempt and children under 7', taxSum: 'To pay',
+  repTaxNote: 'Tax for nights in this month, including guests who pay in euros.', repNote: 'Revenue is split by night: a stay across the month end counts in both months. Commission is taken from the room price without tax.',
+  repNone: 'No nights this month.', repPrint: 'Print report', chBtn: 'Channels and commissions', chT: 'Sales channels', chS: 'where guests come from and what each site takes',
+  chName: 'Name', chShort: 'Tag', chPct: 'Commission, %', chAdd: 'Add channel', chNew: 'New channel', chUsed: 'This channel has bookings and cannot be removed.',
+  chNote: 'The tag (up to 3 letters) shows on the guest bar in the grid. Check the commission in your contract with the site.' });
+// eTurista и резервная копия
+FORMS.sr.day = ['dan', 'dana', 'dana']; FORMS.ru.day = ['день', 'дня', 'дней']; FORMS.en.day = ['day', 'days'];
+Object.assign(STR.sr.req, { sex: 'pol', birthCountry: 'država rođenja', docType: 'vrsta dokumenta', entryDate: 'datum ulaska u Srbiju', entryPlace: 'mesto ulaska' });
+Object.assign(STR.ru.req, { sex: 'пол', birthCountry: 'страна рождения', docType: 'вид документа', entryDate: 'дата въезда в Сербию', entryPlace: 'место въезда' });
+Object.assign(STR.en.req, { sex: 'sex', birthCountry: 'country of birth', docType: 'document type', entryDate: 'date of entry to Serbia', entryPlace: 'place of entry' });
+Object.assign(STR.sr, { etMiss: l => `Za eTurista nedostaje: ${l}`, etOk: 'Podaci za eTurista su popunjeni', v4et: 'Nedostaju podaci za eTurista', gEt: n => `Nedostaju podaci za eTurista · ${n}`, etFill: 'Dopuni',
+  bkNever: 'Rezervna kopija još nije napravljena.', bkOld: n => `Poslednja rezervna kopija: pre ${P(n, 'day')}.`, bkWhy: 'Podaci se čuvaju samo u ovom pregledaču.', bkBtn: 'Preuzmi kopiju' });
+Object.assign(STR.ru, { etMiss: l => `Для eTurista не хватает: ${l}`, etOk: 'Данные для eTurista заполнены', v4et: 'Не хватает данных для eTurista', gEt: n => `Не хватает данных для eTurista · ${n}`, etFill: 'Дополнить',
+  bkNever: 'Резервная копия ещё не делалась.', bkOld: n => `Последняя резервная копия: ${P(n, 'day')} назад.`, bkWhy: 'Данные хранятся только в этом браузере.', bkBtn: 'Скачать копию' });
+Object.assign(STR.en, { etMiss: l => `Missing for eTurista: ${l}`, etOk: 'eTurista data complete', v4et: 'Missing eTurista data', gEt: n => `Missing eTurista data · ${n}`, etFill: 'Complete',
+  bkNever: 'No backup has been made yet.', bkOld: n => `Last backup: ${P(n, 'day')} ago.`, bkWhy: 'Data is stored only in this browser.', bkBtn: 'Download backup' });
+
+// график смен
+Object.assign(STR.sr, { rosBtn: 'Raspored smena', rosT: 'Raspored smena', rosShift: 'smena', rosCopy: 'Kopiraj prošlu nedelju', rosEdit: 'Izmeni raspored', rosDue: 'po rasporedu', rosNow: (n, s) => `Sada po rasporedu radi <b>${n}</b> (${s} smena).`, rosNote: 'Raspored menja vlasnik. Ko je po rasporedu na smeni, prvi je u listi kad se otvara smena.' });
+Object.assign(STR.ru, { rosBtn: 'График смен', rosT: 'График смен', rosShift: 'смена', rosCopy: 'Скопировать прошлую неделю', rosEdit: 'Изменить график', rosDue: 'по графику', rosNow: (n, s) => `Сейчас по графику работает <b>${n}</b> (${s} смена).`, rosNote: 'График меняет владелец. Кто стоит в графике, первым предлагается при открытии смены.' });
+Object.assign(STR.en, { rosBtn: 'Shift schedule', rosT: 'Shift schedule', rosShift: 'shift', rosCopy: 'Copy last week', rosEdit: 'Edit schedule', rosDue: 'scheduled', rosNow: (n, s) => `On shift now by schedule: <b>${n}</b> (shift ${s}).`, rosNote: 'Only the owner edits the schedule. Whoever is scheduled is shown first when a shift is opened.' });
