@@ -634,5 +634,23 @@ dialog { overscroll-behavior: contain; }
   .btn-row { flex-wrap: wrap; }
   .btn-row > * { flex: 1 1 auto; }
 }
+
+/* способ и статус оплаты, история гостя */
+.pay-row { align-items: end; }
+.pay-row .check { margin-bottom: 8px; }
+.pay-st { font-size: 13px; margin: 6px 0 0; font-weight: 600; }
+.pay-st.ok { color: #2e7d32; } .pay-st.part { color: #8a5a00; } .pay-st.no { color: #b3261e; }
+.g-hist { margin: 12px 0 4px; border: 1px solid var(--rule, #e5e5ea); border-radius: 8px; padding: 8px 12px; }
+.g-hist summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.g-hist summary small { color: #8e8e93; font-weight: 400; }
+.g-hist ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.g-hist li { display: grid; grid-template-columns: 96px 1fr auto; gap: 8px; font-size: 13px; padding: 4px 0; border-top: 1px solid var(--rule, #f0f0f2); }
+.g-hist time { color: #8e8e93; font-variant-numeric: tabular-nums; }
+.g-hist li small { color: #8e8e93; }
+.pm-pick { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.pm-pick .tag { padding: 14px; font-size: 16px; }
+.pay-split { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+@media (max-width: 760px) { .g-hist li { grid-template-columns: 80px 1fr; } .g-hist li small { grid-column: 2; } }
+@media (max-width: 760px) { .pay-row { grid-template-columns: 1fr; display: grid; } .pay-row .check { margin-bottom: 0; } }
 .demo-reset,.demo-cmp{position:fixed;bottom:14px;z-index:50;font:500 12px var(--sans);color:var(--muted);background:#fff;border:1px solid var(--rule-2);border-radius:6px;padding:6px 10px;text-decoration:none}.demo-reset{left:14px}.demo-cmp{left:96px}
 @media print{.demo-reset,.demo-cmp{display:none!important}}

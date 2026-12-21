@@ -414,3 +414,14 @@ Object.assign(STR.en, { glBtn: 'Guest link', glCopied: 'link copied', nCheckT: '
 Object.assign(STR.sr.ev, { selfreg: r => `online prijava popunjena, ${r}`, selfin: r => `sam ušao noću, ${r}`, door: r => `otvorio ulazna vrata, ${r}`, help: r => `gost traži pomoć, ${r}`, verified: r => `noćni gost proveren, ${r}` });
 Object.assign(STR.ru.ev, { selfreg: r => `онлайн-регистрация, ${r}`, selfin: r => `заселился сам ночью, ${r}`, door: r => `открыл дверь подъезда, ${r}`, help: r => `гость зовёт на помощь, ${r}`, verified: r => `ночной гость проверен, ${r}` });
 Object.assign(STR.en.ev, { selfreg: r => `online check-in done, ${r}`, selfin: r => `self check-in at night, ${r}`, door: r => `opened the entrance door, ${r}`, help: r => `guest asked for help, ${r}`, verified: r => `night guest checked, ${r}` });
+
+// способ и статус оплаты, история гостя
+Object.assign(STR.sr, { pmL: 'Način plaćanja', pm_cash: 'Gotovina', pm_card: 'Kartica', pm_booking: 'Unapred preko Bookinga', preauthL: 'Kartica blokirana (pre-autorizacija)',
+  psL: 'Status plaćanja', psFull: 'plaćeno u potpunosti', psDeposit: s => `dao depozit ${s}`, psPreauth: 'kartica blokirana', psNo: 'još nije platio',
+  pmAsk: s => `Naplati ${s} — kako je platio?`, ghT: 'Istorija gosta', ghGuest: 'gost sam', stCash: 'gotovina — treba da bude u kasi', stCard: 'kartica', stBk: 'preko Bookinga' });
+Object.assign(STR.ru, { pmL: 'Способ оплаты', pm_cash: 'Наличные', pm_card: 'Карта', pm_booking: 'Предоплата через Booking', preauthL: 'Карта заблокирована (преавторизация)',
+  psL: 'Статус оплаты', psFull: 'оплачено полностью', psDeposit: s => `внёс депозит ${s}`, psPreauth: 'карта заблокирована', psNo: 'ещё не оплатил',
+  pmAsk: s => `Принять ${s} — как заплатил?`, ghT: 'История гостя', ghGuest: 'гость сам', stCash: 'наличными — должно быть в кассе', stCard: 'картой', stBk: 'через Booking' });
+Object.assign(STR.en, { pmL: 'Payment method', pm_cash: 'Cash', pm_card: 'Card', pm_booking: 'Prepaid via Booking', preauthL: 'Card pre-authorised',
+  psL: 'Payment status', psFull: 'paid in full', psDeposit: s => `deposit ${s}`, psPreauth: 'card pre-authorised', psNo: 'not paid yet',
+  pmAsk: s => `Collect ${s} — how did they pay?`, ghT: 'Guest history', ghGuest: 'guest', stCash: 'cash — should be in the till', stCard: 'card', stBk: 'via Booking' });

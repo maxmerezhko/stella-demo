@@ -132,7 +132,7 @@ function flatScheme(L) {
 function evText(e) {
   const ev = t().ev, f = ev[e.type];
   if (!f) return esc(e.type);
-  return e.type === 'paid' ? f(money(e.amount, e.cur)) : f(esc(roomOf(e.bed)));
+  return e.type === 'paid' ? f(money(e.amount, e.cur)) + (e.method && t()['pm_' + e.method] ? ` · ${t()['pm_' + e.method].toLowerCase()}` : '') : f(esc(roomOf(e.bed)));
 }
 
 // ---------- изометрическая схема: этажи друг над другом, комнаты в два ряда вдоль коридора
@@ -297,7 +297,7 @@ function doAct(e) {
     case 'room': openSheet('room', id); return;
     case 'checkin': b.status = 'in'; logEvent('in', b); break;
     case 'checkout': b.status = 'out'; logEvent('out', b); break;
-    case 'payfull': { const add = debtOf(b); b.paid = (b.paid || 0) + add; logEvent('paid', b, { amount: add }); break; }
+    case 'payfull': if (SHEETS.paymethod) return openSheet('paymethod', id); { const add = debtOf(b); b.paid = (b.paid || 0) + add; logEvent('paid', b, { amount: add }); break; }
     case 'nwdel': state.blacklist = (state.blacklist || []).filter(x => x.id !== id); break;
     default: if (STAFF_ACTIONS[a.dataset.act]) STAFF_ACTIONS[a.dataset.act](id); return;
   }

@@ -3,7 +3,7 @@
 // Все имена, документы и телефоны выдуманы. Кнопка «Сбросить демо» возвращает исходную картину.
 'use strict';
 (function () {
-  const KEY = 'hostel.demo.v6';   // v5: настоящие сотрудники Stella и график смен — у всех демо пересоздаётся
+  const KEY = 'hostel.demo.v7';   // v5: настоящие сотрудники Stella и график смен — у всех демо пересоздаётся
   const seeded = localStorage.getItem(KEY) && localStorage.getItem(STORE_KEY);
   window.resetDemo = () => { localStorage.removeItem(STORE_KEY); localStorage.removeItem(KEY); sessionStorage.clear(); location.href = location.pathname; };
   if (seeded) return;
@@ -82,6 +82,9 @@
   if (h < 9 || h >= 15) L.push(ev('sh3', cur.who, cur.off, cur.hh, 0, 'shiftStart', null, { name: nm(cur.who) }));
   // ночное заселение: двое вчерашних гостей вошли сами ночью (один звал дежурного), один сегодняшний уже заполнил регистрацию
   const nightIn = bk.filter(b => b.from === D(-1) && b.status === 'in').slice(0, 2);
+  // вошли сами — значит, админ их не заселял и денег пока не брал (заплатят утром)
+  for (let j = L.length - 1; j >= 0; j--) if (nightIn.some(b => b.id === L[j].id) && ['in', 'paid'].includes(L[j].type)) L.splice(j, 1);
+  nightIn.forEach(b => { b.paid = 0; });
   nightIn.forEach((b, i) => {
     b.selfCheck = { regAt: iso(-1, 17 + i, 10), rulesAt: iso(-1, 17 + i, 10), photo: true, doorAt: iso(0, 2 + i, 40) };
     if (i === 1) b.selfCheck.helpAt = iso(0, 3, 35);
@@ -90,6 +93,9 @@
   });
   const regToday = bk.find(b => b.from === D(0) && b.status === 'booked');
   if (regToday) { regToday.selfCheck = { regAt: iso(-1, 21, 30), rulesAt: iso(-1, 21, 30), photo: true }; L.push(ev(null, null, -1, 21, 30, 'selfreg', regToday)); }
+  // способ оплаты: в основном наличные, часть картой, одна предоплата через Booking — выдумано
+  L.filter(e => e.type === 'paid').forEach((e, i) => { e.method = ['cash', 'cash', 'card', 'cash', 'booking'][i % 5]; const b = bk.find(x => x.id === e.id); if (b) b.payMethod = e.method; });
+  const pre = bk.find(b => b.status === 'booked' && !b.paid && b.from > D(0)); if (pre) pre.preauth = true;
   state.log = L.sort((a, b) => a.at.localeCompare(b.at));
 
   state.lastExport = new Date().toISOString();

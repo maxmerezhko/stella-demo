@@ -32,11 +32,13 @@ function migrateStaff() {
 // Сводка по набору событий: деньги по валютам и движение гостей.
 function statsOf(events) {
   const c = type => events.filter(e => e.type === type).length;
-  return { money: moneyList(events.filter(e => e.type === 'paid').map(e => [e.amount, e.cur])) || '0', in: c('in'), out: c('out'), new: c('new'), karton: c('karton') };
+  const by = m => moneyList(events.filter(e => e.type === 'paid' && e.method === m).map(e => [e.amount, e.cur]));
+  return { money: moneyList(events.filter(e => e.type === 'paid').map(e => [e.amount, e.cur])) || '0', cash: by('cash'), card: by('card'), bk: by('booking'), in: c('in'), out: c('out'), new: c('new'), karton: c('karton') };
 }
 const shiftEvents = sh => (state.log || []).filter(e => e.shift === sh.id);
 const statBlock = (L, s) => `<div class="stats">
   <div class="wide"><b>${esc(s.money)}</b><small>${L.stMoney}</small></div>
+  ${s.cash || s.card || s.bk ? `<div class="wide pay-split">${[[s.cash, L.stCash], [s.card, L.stCard], [s.bk, L.stBk]].filter(x => x[0]).map(([v, k]) => `<span><b>${esc(v)}</b> ${k}</span>`).join('')}</div>` : ''}
   <div><b>${s.in}</b><small>${L.stIn}</small></div><div><b>${s.out}</b><small>${L.stOut}</small></div>
   <div><b>${s.new}</b><small>${L.stNew}</small></div><div><b>${s.karton}</b><small>${L.stKarton}</small></div></div>`;
 const evLi = e => `<li><span class="ini">${ini(e.name || staffName(e.by))}</span><span class="who"><b>${esc(e.name || '')}</b><small>${timeOf(e.at)} · ${evText(e)}${e.by && histFilter === 'all' ? ` · <i>${esc(staffName(e.by))}</i>` : ''}</small></span></li>`;
@@ -279,7 +281,7 @@ function printLines(title, rows, extra = '') {
 function printShift(sh) {
   const L = t(), who = staffById(sh.staffId) || (state.staffArchive || []).find(s => s.id === sh.staffId), ev = shiftEvents(sh), s = statsOf(ev);
   const rows = [[L.hostelTitle, state.hostel?.name || ''], [L.shift, who?.name || ''], [L.repTime, `${dayClock(sh.start)} → ${sh.end ? dayClock(sh.end) : L.openNow} (${durationOf(sh.start, sh.end)})`],
-    [L.stMoney, s.money], [L.stIn, s.in], [L.stOut, s.out], [L.stNew, s.new], [L.stKarton, s.karton]];
+    [L.stMoney, s.money], ...[[s.cash, L.stCash], [s.card, L.stCard], [s.bk, L.stBk]].filter(x => x[0]).map(([v, k]) => [`  ${k}`, v]), [L.stIn, s.in], [L.stOut, s.out], [L.stNew, s.new], [L.stKarton, s.karton]];
   const list = `<h2>${esc(L.stEvents)}</h2><table class="ev">${ev.map(e => `<tr><td>${clock(e.at)}</td><td>${esc(e.name || '')}</td><td>${evText(e)}</td></tr>`).join('')}</table><p class="sign">${esc(L.repSign)}: ____________________</p>`;
   printLines(`${L.repT} — ${who?.name || ''}`, rows, list);
 }
