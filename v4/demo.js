@@ -3,7 +3,7 @@
 // Все имена, документы и телефоны выдуманы. Кнопка «Сбросить демо» возвращает исходную картину.
 'use strict';
 (function () {
-  const KEY = 'hostel.demo.v5';   // v5: настоящие сотрудники Stella и график смен — у всех демо пересоздаётся
+  const KEY = 'hostel.demo.v6';   // v5: настоящие сотрудники Stella и график смен — у всех демо пересоздаётся
   const seeded = localStorage.getItem(KEY) && localStorage.getItem(STORE_KEY);
   window.resetDemo = () => { localStorage.removeItem(STORE_KEY); localStorage.removeItem(KEY); sessionStorage.clear(); location.href = location.pathname; };
   if (seeded) return;
@@ -52,7 +52,8 @@
   // График смен с 21.12.2026 (как в «Raspored smena» хостела): I 09–15, II 15–22, III 22–09
   const R = { '2026-12-21': ['ste', 'mir', 'ada'], '2026-12-22': ['ste', 'laz', 'max'], '2026-12-23': ['mir', 'mer', 'max'], '2026-12-24': ['mir', 'mer', 'ada'],
     '2026-12-25': ['mer', 'max', 'ada'], '2026-12-26': ['mer', 'mir', 'max'], '2026-12-27': ['mir', 'ada', 'max'] };
-  state.roster = Object.fromEntries(Object.entries(R).map(([k, v]) => [k, v.map(x => 's-' + x)]));
+  const DUTY = ['laz', 'ste', 'laz', 'ste', 'mir', 'laz', 'ste'];   // дежурный ночью из дома (для ночного заселения) — выдумано
+  state.roster = Object.fromEntries(Object.entries(R).map(([k, v], i) => [k, [...v, DUTY[i]].map(x => 's-' + x)]));
   // смены в журнале идут по графику: вчера II смена (закрыта), сегодня I смена, и открыта та, что идёт сейчас
   const ros = (off, i, def) => state.roster[D(off)]?.[i] || def;
   const nm = id => state.staff.find(x => x.id === id).name, h = new Date().getHours();
@@ -79,6 +80,16 @@
   if (h >= 15) L.push(ev('sh2', mor, 0, 15, 0, 'shiftEnd', null, { name: nm(mor) }));
   if (h >= 22) { const m2 = ros(0, 1, 's-mir'); L.push(ev('sh4', m2, 0, 15, 0, 'shiftStart', null, { name: nm(m2) }), ev('sh4', m2, 0, 22, 0, 'shiftEnd', null, { name: nm(m2) })); }
   if (h < 9 || h >= 15) L.push(ev('sh3', cur.who, cur.off, cur.hh, 0, 'shiftStart', null, { name: nm(cur.who) }));
+  // ночное заселение: двое вчерашних гостей вошли сами ночью (один звал дежурного), один сегодняшний уже заполнил регистрацию
+  const nightIn = bk.filter(b => b.from === D(-1) && b.status === 'in').slice(0, 2);
+  nightIn.forEach((b, i) => {
+    b.selfCheck = { regAt: iso(-1, 17 + i, 10), rulesAt: iso(-1, 17 + i, 10), photo: true, doorAt: iso(0, 2 + i, 40) };
+    if (i === 1) b.selfCheck.helpAt = iso(0, 3, 35);
+    L.push(ev(null, null, -1, 17 + i, 10, 'selfreg', b), ev(null, null, 0, 2 + i, 40, 'selfin', b), ev(null, null, 0, 2 + i, 41, 'door', b));
+    if (i === 1) L.push(ev(null, null, 0, 3, 35, 'help', b));
+  });
+  const regToday = bk.find(b => b.from === D(0) && b.status === 'booked');
+  if (regToday) { regToday.selfCheck = { regAt: iso(-1, 21, 30), rulesAt: iso(-1, 21, 30), photo: true }; L.push(ev(null, null, -1, 21, 30, 'selfreg', regToday)); }
   state.log = L.sort((a, b) => a.at.localeCompare(b.at));
 
   state.lastExport = new Date().toISOString();

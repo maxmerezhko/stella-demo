@@ -145,7 +145,7 @@ const needOwner = then => ownerOpen() ? then() : askPin({ mode: 'owner', then: (
 
 // ---------- график смен (распоред): типы смен + кто в какую смену стоит по датам
 // state.shiftTypes = [{ name, from, to }], state.roster = { 'YYYY-MM-DD': [staffId для каждой смены] }
-const DEF_SHIFT_TYPES = [{ name: 'I', from: '09:00', to: '15:00' }, { name: 'II', from: '15:00', to: '22:00' }, { name: 'III', from: '22:00', to: '09:00' }];
+const DEF_SHIFT_TYPES = [{ name: 'I', from: '09:00', to: '15:00' }, { name: 'II', from: '15:00', to: '22:00' }, { name: 'III', from: '22:00', to: '09:00' }, { name: 'D', from: '22:00', to: '09:00', oncall: true }];
 const shiftTypes = () => state.shiftTypes || DEF_SHIFT_TYPES;
 const rosterAt = (n, i) => (state.roster || {})[fromDay(n)]?.[i] || '';
 const mondayOf = n => n - (new Date(n * 864e5).getUTCDay() + 6) % 7;
@@ -153,7 +153,7 @@ const hm = s => +s.slice(0, 2) * 60 + +s.slice(3, 5);
 // кто должен работать сейчас по графику (ночная смена переходит через полночь)
 function scheduledNow() {
   const now = new Date(), d = todayN(), min = now.getHours() * 60 + now.getMinutes();
-  for (const [day, back] of [[d, 0], [d - 1, 1]]) for (const [i, ty] of shiftTypes().entries()) {
+  for (const [day, back] of [[d, 0], [d - 1, 1]]) for (const [i, ty] of shiftTypes().entries()) { if (ty.oncall) continue;
     const a = hm(ty.from), b = hm(ty.to), over = b <= a;
     const hit = back ? over && min < b : min >= a && (over || min < b);
     if (hit && rosterAt(day, i)) return { staffId: rosterAt(day, i), type: i };
@@ -173,7 +173,7 @@ STAFF_SHEETS.roster = L => {
     `<div class="rep-nav"><button class="more" data-act="rosweek" data-id="-7">‹</button><button class="more" data-act="rosweek" data-id="0">${L.today}</button><button class="more" data-act="rosweek" data-id="7">›</button></div>` +
     (now ? `<p class="note">${L.rosNow(esc(staffName(now.staffId)), esc(shiftTypes()[now.type].name))}</p>` : '') +
     `<div class="rep-wrap"><table class="rep-t ros-t"><thead><tr><th></th>${days.map(n => `<th class="${n === d ? 'today' : ''}">${fmt(n, { weekday: 'short' })}<small>${fmt(n, { day: 'numeric', month: 'numeric' })}</small></th>`).join('')}</tr></thead>
-    <tbody>${shiftTypes().map((ty, i) => `<tr><th>${esc(ty.name)} ${L.rosShift}<small>${ty.from}–${ty.to}</small></th>${days.map(n => `<td class="${n === d ? 'today' : ''}">${cell(n, i)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` +
+    <tbody>${shiftTypes().map((ty, i) => `<tr><th>${ty.oncall ? L.rosOncall : `${esc(ty.name)} ${L.rosShift}`}<small>${ty.from}–${ty.to}</small></th>${days.map(n => `<td class="${n === d ? 'today' : ''}">${cell(n, i)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` +
     `<div class="btn-row">${edit ? `<button class="more" data-act="roscopy">${L.rosCopy}</button>` : `<button class="more" data-act="rosedit">${L.rosEdit}</button>`}</div><p class="note">${L.rosNote}</p>`;
 };
 

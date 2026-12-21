@@ -67,6 +67,7 @@ function renderHome() {
     return `<button class="room ${busy === rb.length ? 'full' : ''}" data-act="room" data-id="${r.id}"><b>${esc(r.name)}</b> ${busy}/${rb.length}<i style="--p:${rb.length ? busy / rb.length * 100 : 0}%"></i></button>`;
   }).join('')}</div>`).join('');
 
+  const night = typeof nightSections === 'function' ? nightSections(L, row, sec, btn) : { top: '', after: '' };
   $('#home-view').innerHTML = `
     <div class="main-col">
       <div class="sum">
@@ -76,8 +77,10 @@ function renderHome() {
         <button data-open="guests"><b>${T.departures.length}</b>${L.leave}</button>
         <button data-open="pay" class="${T.debtors.length ? 'r' : ''}"><b>${debtSum.length ? esc(moneyList(debtSum)) : '0'}</b>${T.debtors.length ? L.payOwe(T.debtors.length) : L.payNone}</button>
       </div>
+      ${night.top}
       ${flatScheme(L)}
       ${sec(L.v4arr, T.arrivals.length, arr)}
+      ${night.after}
       ${sec(L.v4dep, T.departures.length + T.departed.length, dep)}
       ${sec(L.v4debt, debtSum.length ? esc(moneyList(debtSum)) : '', debts)}
       ${kart.length ? sec(L.v4kart, kart.length, kart) : ''}

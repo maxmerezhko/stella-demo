@@ -2,7 +2,7 @@
 // без связи — последняя сохранённая. Данные гостей сюда не попадают: они в localStorage.
 'use strict';
 const CACHE = 'hostel-v1';
-const FILES = ['./', 'index.html', 'styles.css', 'i18n.js', 'app.js', 'staff.js', 'report.js', 'plan.js', 'home.js', 'icon.svg', 'icon-192.png', 'manifest.webmanifest'];
+const FILES = ['./', 'index.html', 'styles.css', 'i18n.js', 'app.js', 'staff.js', 'report.js', 'plan.js', 'home.js', 'night.js', 'guest.html', 'guest.js', 'icon.svg', 'icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
