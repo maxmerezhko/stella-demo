@@ -122,7 +122,7 @@ function flatScheme(L) {
     return `<div class="fp"><div class="fp-h"><b>${esc(floorName(fl))}</b><span>${L.occ(busy, fb.length)}</span></div><div class="fp-b" style="aspect-ratio:${lay.w}/${lay.h}">${items}</div></div>`;
   }).join('');
   return `<section class="scheme4"><h2>${L.schemeT}<span class="leg4"><span><i></i>${L.lFree}</span><span><i class="b"></i>${L.lBusy}</span><span><i class="a"></i>${L.lArr}</span><span><i class="d"></i>${L.lDebt}</span></span></h2>
-    <div class="days4"><button class="nav" data-day="${day - 7}" title="−7">‹</button>${days.map(n => `<button data-day="${n}" class="${n === day ? 'on' : ''}">${n === d ? L.today : wd(n)} <b>${new Date(n * 864e5).getUTCDate()}</b></button>`).join('')}<button class="nav" data-day="${day + 7}" title="+7">›</button>${days.includes(d) ? '' : `<button data-day="${d}">${L.today}</button>`}<input type="date" class="day-pick" value="${iso(day)}"></div>
+    <div class="days4"><button class="nav" data-day="${day - 7}" title="−7">‹</button>${days.map(n => `<button data-day="${n}" class="${n === day ? 'on' : ''}">${n === d ? L.today : wd(n)} <b>${new Date(n * 864e5).getUTCDate()}</b></button>`).join('')}<button class="nav" data-day="${day + 7}" title="+7">›</button>${days.includes(d) ? '' : `<button class="nav" data-day="${d}">${L.today}</button>`}<input type="date" class="day-pick" value="${iso(day)}"></div>
     <div class="fps">${floors}</div></section>`;
 }
 

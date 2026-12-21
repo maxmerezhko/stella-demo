@@ -631,8 +631,10 @@ $('#import').onchange = async e => {
 };
 
 function scrollToToday() {
-  const c = document.querySelector('.head .cell.today');
-  if (c) $('#grid-wrap').scrollLeft = Math.max(0, c.offsetLeft - 300);
+  // сегодня — сразу за закреплённой колонкой с кроватями, перед ним видно 2 прошлых дня (на телефоне — 1)
+  const c = document.querySelector('.head .cell.today'), wrap = $('#grid-wrap'); if (!c) return;
+  const label = document.querySelector('.head .cell')?.offsetWidth || 0, back = wrap.clientWidth < 600 ? 1 : 2;
+  wrap.scrollLeft = Math.max(0, c.offsetLeft - label - back * c.offsetWidth);
 }
 
 $('#lang').onclick = e => {
