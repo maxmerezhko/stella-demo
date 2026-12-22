@@ -97,7 +97,7 @@ const STAFF_SHEETS = {
     <button data-act="staff">${L.staffBtn}</button><button data-act="allhist">${L.hT}</button>
     <button data-act="rooms">${L.roomsBtn}</button><button data-act="hostel">${L.hostelBtn}</button>
     <button data-act="report">${L.repBtn}</button><button data-act="channels">${L.chBtn}</button>
-    <button data-act="roster">${L.rosBtn}</button>
+    <button data-act="roster">${L.rosBtn}</button><button data-act="etset">eTurista</button>
     <button data-act="export">${L.export}</button><button data-act="import">${L.import}</button>
     <button data-act="showrec">${L.recBtn}</button><button data-act="locksettings">${L.lockSet}</button></div><p class="note">${L.aNote}</p>`,
   staff: L => head(L.staffT, L.staffS) + `<ul class="list">${staffList().map(s => {

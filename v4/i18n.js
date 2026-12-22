@@ -425,3 +425,35 @@ Object.assign(STR.ru, { pmL: 'Способ оплаты', pm_cash: 'Наличн
 Object.assign(STR.en, { pmL: 'Payment method', pm_cash: 'Cash', pm_card: 'Card', pm_booking: 'Prepaid via Booking', preauthL: 'Card pre-authorised',
   psL: 'Payment status', psFull: 'paid in full', psDeposit: s => `deposit ${s}`, psPreauth: 'card pre-authorised', psNo: 'not paid yet',
   pmAsk: s => `Collect ${s} — how did they pay?`, ghT: 'Guest history', ghGuest: 'guest', stCash: 'cash — should be in the till', stCard: 'card', stBk: 'via Booking' });
+
+// скан паспорта и eTurista
+Object.assign(STR.sr, { docIssued: 'Datum izdavanja dokumenta', scDrop: 'Prevucite skeniran pasoš ovde', scDropS: 'ili kliknite da izaberete fajl · JPG, PNG, PDF', scPhone: 'Slikaj pasoš', scPhoneS: 'cela strana sa dva reda koda na dnu',
+  scBusy: 'Čitam pasoš…', scBusyS: 'prvi put traje nekoliko sekundi duže', scOk: 'Pročitano', scCheck: 'Proverite žuta polja — toga nema u kodu pasoša', scManual: 'Probajte ponovo ili upišite ručno',
+  scNoCode: 'Kod na dnu pasoša nije pročitan — potrebni su celi redovi, bez odsjaja', scPdf: 'Ovaj PDF ne mogu da pročitam — sačuvajte sken kao JPG', scImage: 'Ovaj fajl nije slika koju mogu da otvorim (JPG, PNG, PDF)', scFail: 'Čitač nije učitan — proverite internet',
+  scName: 'uporedite ime i prezime sa pasošem', scBadNum: 'proverite broj dokumenta', scBadBirth: 'proverite datum rođenja', scNoSex: 'izaberite pol', scNoNat: 'upišite državljanstvo', scExpired: d => `dokument je istekao ${d}`,
+  etSend: 'Prenesi u eTurista', etSendMiss: l => `Za eTurista nedostaje: ${l}. Ipak preneti?`, etInsT: 'Dodatak za Chrome', etInsS: 'popunjava prijavu na portalu eTurista podacima iz kartice', etDownload: 'Preuzmi dodatak',
+  etSteps: ['Preuzmite dodatak i raspakujte ZIP u folder koji nećete brisati.', 'U Chrome otvorite <b>chrome://extensions</b> i uključite <b>Developer mode</b> gore desno.', 'Kliknite <b>Load unpacked</b> i izaberite taj folder.', 'Osvežite ovu stranicu (F5).'],
+  etInsNote: 'Podešava se jednom na računaru recepcije. Dodatak samo popunjava polja: prijavu proverava i čuva zaposleni.', etSetT: 'eTurista', etSetS: 'vrednosti koje se same popunjavaju',
+  et_entryPlace: 'Mesto ulaska u Srbiju', et_service: 'Vrsta pruženih usluga', et_motive: 'Primarni motiv dolaska', et_arrOnline: 'Način dolaska — Booking i drugi sajtovi', et_arrDirect: 'Način dolaska — bez posrednika',
+  etSetNote: 'Upišite naziv kao u listi na portalu eTurista. Više mogućih naziva odvojite znakom „/“.' });
+Object.assign(STR.ru, { docIssued: 'Дата выдачи документа', scDrop: 'Перетащите сюда скан паспорта', scDropS: 'или нажмите, чтобы выбрать файл · JPG, PNG, PDF', scPhone: 'Сфотографировать паспорт', scPhoneS: 'вся страница с двумя строками кода внизу',
+  scBusy: 'Читаю паспорт…', scBusyS: 'в первый раз на несколько секунд дольше', scOk: 'Прочитано', scCheck: 'Проверьте жёлтые поля — их нет в коде паспорта', scManual: 'Попробуйте ещё раз или заполните вручную',
+  scNoCode: 'Код внизу паспорта не прочитан — нужны строки целиком и без бликов', scPdf: 'Этот PDF не читается — сохраните скан как JPG', scImage: 'Не могу открыть этот файл (нужен JPG, PNG или PDF)', scFail: 'Распознавание не загрузилось — проверьте интернет',
+  scName: 'сверьте имя и фамилию с паспортом', scBadNum: 'проверьте номер документа', scBadBirth: 'проверьте дату рождения', scNoSex: 'выберите пол', scNoNat: 'впишите гражданство', scExpired: d => `документ просрочен ${d}`,
+  etSend: 'Передать в eTurista', etSendMiss: l => `Для eTurista не хватает: ${l}. Всё равно передать?`, etInsT: 'Расширение для Chrome', etInsS: 'заполняет пријаву на портале eTurista данными из карточки', etDownload: 'Скачать расширение',
+  etSteps: ['Скачайте расширение и распакуйте ZIP в папку, которую не будете удалять.', 'В Chrome откройте <b>chrome://extensions</b> и включите <b>Режим разработчика</b> справа вверху.', 'Нажмите <b>Загрузить распакованное</b> и выберите эту папку.', 'Обновите эту страницу (F5).'],
+  etInsNote: 'Настраивается один раз на компьютере ресепшена. Расширение только заполняет поля: проверяет и сохраняет пријаву сотрудник.', etSetT: 'eTurista', etSetS: 'значения, которые подставляются сами',
+  et_entryPlace: 'Место въезда в Сербию', et_service: 'Вид услуги', et_motive: 'Основная цель приезда', et_arrOnline: 'Способ прибытия — Booking и другие сайты', et_arrDirect: 'Способ прибытия — напрямую',
+  etSetNote: 'Пишите название так, как в списке на портале eTurista. Несколько возможных названий разделите знаком «/».' });
+Object.assign(STR.en, { docIssued: 'Document issue date', scDrop: 'Drop the passport scan here', scDropS: 'or click to choose a file · JPG, PNG, PDF', scPhone: 'Take a photo of the passport', scPhoneS: 'the whole page with the two code lines at the bottom',
+  scBusy: 'Reading the passport…', scBusyS: 'the first time takes a few seconds longer', scOk: 'Read', scCheck: 'Check the yellow fields — they are not in the passport code', scManual: 'Try again or fill it in by hand',
+  scNoCode: 'Could not read the code at the bottom — the lines must be complete, without glare', scPdf: 'Cannot read this PDF — save the scan as JPG', scImage: 'Cannot open this file (use JPG, PNG or PDF)', scFail: 'The reader did not load — check the internet',
+  scName: 'compare the name with the passport', scBadNum: 'check the document number', scBadBirth: 'check the date of birth', scNoSex: 'choose the sex', scNoNat: 'enter the nationality', scExpired: d => `document expired ${d}`,
+  etSend: 'Send to eTurista', etSendMiss: l => `Missing for eTurista: ${l}. Send anyway?`, etInsT: 'Chrome extension', etInsS: 'fills in the eTurista form with data from the card', etDownload: 'Download extension',
+  etSteps: ['Download the extension and unzip it into a folder you will keep.', 'In Chrome open <b>chrome://extensions</b> and turn on <b>Developer mode</b> at the top right.', 'Click <b>Load unpacked</b> and choose that folder.', 'Reload this page (F5).'],
+  etInsNote: 'Set up once on the reception computer. The extension only fills in fields: staff check and save the registration.', etSetT: 'eTurista', etSetS: 'values filled in automatically',
+  et_entryPlace: 'Place of entry to Serbia', et_service: 'Type of service', et_motive: 'Main purpose of visit', et_arrOnline: 'Way of arrival — Booking and other sites', et_arrDirect: 'Way of arrival — direct',
+  etSetNote: 'Write the name as it appears in the list on eTurista. Separate alternative names with “/”.' });
+Object.assign(STR.sr.req, { docIssued: 'datum izdavanja dokumenta', stayUntil: 'boravak odobren do' });
+Object.assign(STR.ru.req, { docIssued: 'дата выдачи документа', stayUntil: 'срок пребывания' });
+Object.assign(STR.en.req, { docIssued: 'document issue date', stayUntil: 'allowed to stay until' });

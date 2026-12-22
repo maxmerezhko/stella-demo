@@ -300,7 +300,7 @@ function fillBedSelect(sel) {
 // Поля карточки гостя. Текстовые обрезаются при сохранении, числовые — числа.
 const TEXT_FIELDS = ['lastName', 'firstName', 'sex', 'birthDate', 'birthPlace', 'birthCountry', 'citizenship',
   'phone', 'messenger', 'email', 'homeAddress', 'note',
-  'docType', 'docNumber', 'visa', 'entryDate', 'entryPlace', 'stayUntil',
+  'docType', 'docNumber', 'docIssued', 'visa', 'entryDate', 'entryPlace', 'stayUntil',
   'bed', 'from', 'to', 'status', 'currency', 'source'];
 const NUM_FIELDS = ['price', 'paid'];
 
