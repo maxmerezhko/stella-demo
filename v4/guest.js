@@ -14,7 +14,7 @@
       entryDate: 'Date you entered Serbia', entryPlace: 'Where you entered (airport / border)', phone: 'Phone (WhatsApp)', email: 'Email',
       photo: 'Photo of your passport page', photoNote: 'Staff will compare it with your document in the morning.',
       rulesT: 'House rules', rules: ['Quiet hours 23:00–08:00 — guests are sleeping in the dorms.', 'No smoking inside the building.', 'No visitors after 22:00.', 'Check-out by 11:00.'],
-      agree: 'I agree to the house rules', send: 'Send check-in', need: 'Please fill in: ', needRules: 'Please accept the house rules.',
+      agree: 'I agree to the house rules', send: 'Send check-in', need: 'Please fill in: ', needRules: 'Please accept the house rules.', needPhoto: 'Please add a photo of your passport page.', waitT: 'Staff are checking your details', waitNote: 'The door button and your bed will appear here once they confirm. You can keep this page open or come back later.', okT: 'Confirmed — you can come in', noT: 'We need to talk to you first', noNote: 'The door cannot be opened from this page. Please call the person on duty.',
       s1done: 'Check-in done', edit: 'Edit',
       s2: 'Your bed', lockedNote: 'Complete the online check-in to see your bed and the door button.', floor: n => `Floor ${n}`, room: 'Room', bed: n => `Bed ${n}`, priv: 'Private room',
       howT: 'How to get in', how: (addr, room) => [`Come to ${addr}.`, 'Press the green button below — the entrance door buzzes, push it.', `Go up to room ${room}. The hostel doors are open.`, 'Your bed is made, towel is on it. Please be quiet — others are sleeping.'],
@@ -31,7 +31,7 @@
       entryDate: 'Datum ulaska u Srbiju', entryPlace: 'Mesto ulaska (aerodrom / granica)', phone: 'Telefon (WhatsApp)', email: 'Email',
       photo: 'Fotografija stranice pasoša', photoNote: 'Ujutru je zaposleni upoređuje sa dokumentom.',
       rulesT: 'Kućni red', rules: ['Noćni mir 23:00–08:00 — u sobama gosti spavaju.', 'Pušenje u zgradi nije dozvoljeno.', 'Posete nisu dozvoljene posle 22:00.', 'Odjava do 11:00.'],
-      agree: 'Slažem se sa kućnim redom', send: 'Pošalji prijavu', need: 'Popunite: ', needRules: 'Prihvatite kućni red.',
+      agree: 'Slažem se sa kućnim redom', send: 'Pošalji prijavu', need: 'Popunite: ', needRules: 'Prihvatite kućni red.', needPhoto: 'Dodajte fotografiju stranice pasoša.', waitT: 'Zaposleni proveravaju vaše podatke', waitNote: 'Kada potvrde, ovde će se pojaviti krevet i dugme za vrata. Stranicu možete ostaviti otvorenu ili se vratiti kasnije.', okT: 'Potvrđeno — možete da uđete', noT: 'Prvo moramo da razgovaramo', noNote: 'Vrata ne mogu da se otvore sa ove stranice. Pozovite dežurnog.',
       s1done: 'Prijava je popunjena', edit: 'Izmeni',
       s2: 'Vaš krevet', lockedNote: 'Popunite online prijavu da biste videli krevet i dugme za vrata.', floor: n => `${n}. sprat`, room: 'Soba', bed: n => `Krevet ${n}`, priv: 'Privatna soba',
       howT: 'Kako da uđete', how: (addr, room) => [`Dođite na adresu ${addr}.`, 'Pritisnite zeleno dugme ispod — ulazna vrata zuje, gurnite ih.', `Popnite se do sobe ${room}. Vrata hostela su otvorena.`, 'Krevet je namešten, peškir je na njemu. Molimo tišinu — drugi spavaju.'],
@@ -48,7 +48,7 @@
       entryDate: 'Дата въезда в Сербию', entryPlace: 'Где въехали (аэропорт / граница)', phone: 'Телефон (WhatsApp)', email: 'Email',
       photo: 'Фото страницы паспорта', photoNote: 'Утром сотрудник сверит его с документом.',
       rulesT: 'Правила хостела', rules: ['Тишина с 23:00 до 08:00 — в комнатах спят гости.', 'Курить в здании нельзя.', 'Гости после 22:00 не допускаются.', 'Выезд до 11:00.'],
-      agree: 'Согласен с правилами', send: 'Отправить регистрацию', need: 'Заполните: ', needRules: 'Примите правила хостела.',
+      agree: 'Согласен с правилами', send: 'Отправить регистрацию', need: 'Заполните: ', needRules: 'Примите правила хостела.', needPhoto: 'Приложите фото страницы паспорта.', waitT: 'Сотрудники проверяют ваши данные', waitNote: 'Когда они подтвердят, здесь появятся кровать и кнопка двери. Страницу можно не закрывать или вернуться позже.', okT: 'Подтверждено — можно входить', noT: 'Сначала нам нужно поговорить', noNote: 'С этой страницы дверь не откроется. Позвоните дежурному.',
       s1done: 'Регистрация заполнена', edit: 'Изменить',
       s2: 'Ваша кровать', lockedNote: 'Заполните онлайн-регистрацию, чтобы увидеть кровать и кнопку двери.', floor: n => `${n} этаж`, room: 'Комната', bed: n => `Кровать ${n}`, priv: 'Отдельная комната',
       howT: 'Как войти', how: (addr, room) => [`Подойдите к дому ${addr}.`, 'Нажмите зелёную кнопку ниже — дверь подъезда запищит, толкните её.', `Поднимитесь в комнату ${room}. Двери хостела открыты.`, 'Кровать застелена, полотенце на ней. Пожалуйста, тише — другие спят.'],
@@ -92,6 +92,8 @@
     if (sample) return;
     const cur = JSON.parse(localStorage.getItem(KEY));   // перечитываем: программа могла что-то поменять
     const i = cur.bookings.findIndex(x => x.id === b.id); if (i < 0) return;
+    const sc = cur.bookings[i].selfCheck || {};   // решение о допуске принимает только персонал
+    if (type !== 'selfreg') for (const k of ['okAt', 'noAt']) { if (sc[k]) b.selfCheck[k] = sc[k]; else delete b.selfCheck[k]; }
     cur.bookings[i] = b;
     if (type) {
       const sh = (cur.shifts || []).find(s => !s.end);
@@ -101,7 +103,7 @@
   }
 
   function render() {
-    const L = TXT[lang], reg = !!b.selfCheck.regAt, editing = !reg || b.selfCheck.editing;
+    const L = TXT[lang], reg = !!b.selfCheck.regAt, editing = !reg || b.selfCheck.editing, allowed = reg && !!b.selfCheck.okAt && !b.selfCheck.noAt, refused = reg && !!b.selfCheck.noAt;
     const active = b.from <= todayIso && todayIso <= b.to && b.status !== 'out';
     const f = k => esc(b[k] || '');
     const inp = (k, type = 'text') => `<label>${L[k]}<input name="${k}" type="${type}" value="${f(k)}" autocomplete="off"></label>`;
@@ -132,16 +134,16 @@
         </form>` : `<p class="muted">${esc(b.lastName || '')} ${esc(b.firstName || '')} · ${esc(b.docNumber || '')}</p><button class="btn ghost" data-a="edit">${L.edit}</button>`}
       </div>
 
-      <div class="card ${reg ? '' : 'locked'}">
+      <div class="card ${reg ? '' : 'locked'}" id="access">
         <h2><span class="step">2</span>${L.s2}</h2>
-        ${reg ? `<div class="bed">${room.private ? L.priv + ' ' + esc(room.name) : `${L.room} ${esc(room.name || '')} · ${L.bed(esc(bedN))}`}</div>
+        ${allowed ? `<div class="status">✓ ${L.okT}</div><div class="bed">${room.private ? L.priv + ' ' + esc(room.name) : `${L.room} ${esc(room.name || '')} · ${L.bed(esc(bedN))}`}</div>
         <div class="muted">${floorN ? L.floor(floorN) : ''}</div>
         <h2 style="margin-top:14px;font-size:16px">${L.howT}</h2>
         <ol class="how">${L.how(esc(addr), esc(room.name || '')).map(x => `<li>${x}</li>`).join('')}</ol>
         <div class="wifi"><span>${L.wifi}: <b>Stella-Guests</b></span><span>dobrodosli2026</span></div>
         <button class="btn door" data-a="door" ${active ? '' : 'disabled'}>🔓 ${L.door}</button>
         ${active ? '' : `<div class="muted">${L.doorWhen(dmy(b.from))}</div>`}
-        ${doorMsg ? `<div class="status">✓ ${L.doorOk}</div>` : ''}` : `<p class="muted">${L.lockedNote}</p>`}
+        ${doorMsg ? `<div class="status">✓ ${L.doorOk}</div>` : ''}` : reg ? `<div class="status ${refused ? 'warn' : 'wait'}">${refused ? L.noT : L.waitT}</div><p class="muted">${refused ? L.noNote : L.waitNote}</p>` : `<p class="muted">${L.lockedNote}</p>`}
       </div>
 
       <div class="card">
@@ -161,6 +163,7 @@
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     if (a === 'edit') { b.selfCheck.editing = true; render(); }
     if (a === 'door') {
+      if (!b.selfCheck.okAt || b.selfCheck.noAt) return;
       const now = new Date().toISOString();
       if (b.status === 'booked') { b.status = 'in'; b.selfCheck.doorAt = now; persist('selfin'); }
       persist('door');
@@ -181,14 +184,24 @@
     e.preventDefault(); syncForm();
     const L = TXT[lang], miss = REQ.filter(k => !b[k]);
     if (miss.length) { msg = L.need + miss.map(k => L[k]).join(', '); return render(); }
+    if (!b.selfCheck.photo) { msg = L.needPhoto; return render(); }
     if (!e.target.elements.agree.checked) { msg = L.needRules; return render(); }
     msg = '';
     b.lastName = b.lastName.toUpperCase(); b.firstName = b.firstName.toUpperCase();
     b.name = `${b.lastName} ${b.firstName}`;
-    const first = !b.selfCheck.regAt;
+    if (!b.selfCheck.doorAt) { delete b.selfCheck.okAt; delete b.selfCheck.noAt; }   // данные новые или изменились — подтвердить заново
     Object.assign(b.selfCheck, { regAt: b.selfCheck.regAt || new Date().toISOString(), rulesAt: new Date().toISOString(), editing: false });
-    persist(first ? 'selfreg' : null);
+    persist('selfreg');
+    if (sample) setTimeout(() => { b.selfCheck.okAt = new Date().toISOString(); render(); }, 2500);   // в примере подтверждать некому
     render(); scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  // персонал подтвердил или отказал — страница меняется сама
+  addEventListener('storage', e => {
+    if (e.key !== KEY || sample) return;
+    const n = JSON.parse(localStorage.getItem(KEY))?.bookings?.find(x => x.id === b.id); if (!n) return;
+    const form = !!document.getElementById('reg');
+    if (form) { for (const k of ['okAt', 'noAt']) b.selfCheck[k] = n.selfCheck?.[k]; return; }
+    b = n; b.selfCheck ||= {}; render();
   });
   render();
 })();

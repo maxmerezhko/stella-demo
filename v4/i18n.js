@@ -503,3 +503,10 @@ STR.en.rp = { t: 'Report', nav: 'Reports', day: 'Day', week: 'Week', month: 'Mon
   pays: 'Payments', noPays: 'No payments on this day.', bars: { week: 'Occupancy by day', month: 'Occupancy by day', year: 'Occupancy by month' }, more: 'Channels and tourist tax',
   note: 'Counted by nights within the period, up to and including today. Commission is taken from the room price without tax.', since: d => d ? `Payments are recorded since ${d}` : 'No payments recorded yet.' };
 for (const k of ['sr', 'ru', 'en']) { STR[k].navRep = STR[k].rp.nav; STR[k].repBtn = STR[k].rp.nav; }
+// Допуск ночного гостя: дверь открывается только после подтверждения (night.js)
+Object.assign(STR.sr, { nWaitT: 'Potvrdi ulazak noćnih gostiju', nPhoto: 'poslao fotografiju pasoša', nNoPhoto: 'bez fotografije pasoša', nYes: 'Dozvoli', nNo: 'Odbij', nBack: 'Povuci dozvolu', nAllowed: 'ulazak dozvoljen', nRefused: 'ulazak odbijen', nWaits: 'čeka potvrdu', nSure: 'Ipak dozvoliti ulazak?' });
+Object.assign(STR.ru, { nWaitT: 'Подтвердить вход ночных гостей', nPhoto: 'прислал фото паспорта', nNoPhoto: 'без фото паспорта', nYes: 'Впустить', nNo: 'Отказать', nBack: 'Отозвать', nAllowed: 'вход разрешён', nRefused: 'во входе отказано', nWaits: 'ждёт подтверждения', nSure: 'Всё равно впустить?' });
+Object.assign(STR.en, { nWaitT: 'Confirm entry for night guests', nPhoto: 'sent a passport photo', nNoPhoto: 'no passport photo', nYes: 'Allow', nNo: 'Refuse', nBack: 'Withdraw', nAllowed: 'entry allowed', nRefused: 'entry refused', nWaits: 'waiting for confirmation', nSure: 'Allow entry anyway?' });
+Object.assign(STR.sr.ev, { allow: r => `dozvoljen samostalan ulazak, ${r}`, refuse: r => `odbijen samostalan ulazak, ${r}` });
+Object.assign(STR.ru.ev, { allow: r => `разрешён самостоятельный вход, ${r}`, refuse: r => `отказано в самостоятельном входе, ${r}` });
+Object.assign(STR.en.ev, { allow: r => `self check-in allowed, ${r}`, refuse: r => `self check-in refused, ${r}` });

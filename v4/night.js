@@ -25,26 +25,44 @@ window.openDialog = function (booking, preset) {
     `<p class="et ok" id="self-info">${L.nSelfInfo(dayClock(sc.regAt), sc.doorAt ? dayClock(sc.doorAt) : '')}${sc.verified ? ' · ' + L.nChecked : ''}</p>`);
 };
 
+const badGuest = b => blacklistMatch(b.lastName || '', b.firstName || '', b.docNumber || '');
+
 // блоки на главной: что видит персонал утром и днём
 function nightSections(L, row, sec, btn) {
   if (CLOUD) return { top: '', after: '' };
   const ds = todayStr();
   const toCheck = state.bookings.filter(b => b.selfCheck?.doorAt && !b.selfCheck.verified);
   const arrivals = state.bookings.filter(b => b.from === ds && b.status === 'booked');
+  // дверь откроется только после подтверждения; совпадение со списком нежелательных — красным и с причиной
+  const wait = state.bookings.filter(b => b.status === 'booked' && b.to > ds && b.selfCheck?.regAt && !b.selfCheck.okAt && !b.selfCheck.noAt);
+  const waitRows = wait.map(b => { const bl = badGuest(b); return row(b,
+    `<td class="${bl ? 'debt' : 'm'}">${bl ? L.blWarn(esc(bl.name), esc(bl.reason)) : (b.from === ds ? '' : fmtDate(b.from) + ' · ') + (b.selfCheck.photo ? L.nPhoto : L.nNoPhoto)}</td>`,
+    btn('open', b.id, L.nPass) + btn('nightno', b.id, L.nNo) + btn('nightyes', b.id, L.nYes, bl ? '' : 'go')); });
   const checkRows = toCheck.map(b => row(b,
     `<td class="${b.selfCheck.helpAt ? 'debt' : 'm'}">${L.nEntered(dayClock(b.selfCheck.doorAt))}${b.selfCheck.helpAt ? ' · ' + L.nHelp : ''}</td>`,
     btn('open', b.id, L.nPass) + btn('nightok', b.id, L.nOk, 'go')));
   const regRows = arrivals.map(b => row(b,
-    `<td class="${b.selfCheck?.regAt ? 'ok' : 'm'}">${b.selfCheck?.regAt ? '✓ ' + L.nReg : L.nNoReg}</td>`,
-    btn('guestlink', b.id, '🔗 ' + L.glBtn)));
+    `<td class="${b.selfCheck?.noAt ? 'debt' : b.selfCheck?.okAt ? 'ok' : 'm'}">${!b.selfCheck?.regAt ? L.nNoReg : b.selfCheck.noAt ? L.nRefused : b.selfCheck.okAt ? '✓ ' + L.nAllowed : L.nWaits}</td>`,
+    (b.selfCheck?.noAt ? btn('nightyes', b.id, L.nYes) : b.selfCheck?.okAt ? btn('nightno', b.id, L.nBack) : '') + btn('guestlink', b.id, '🔗 ' + L.glBtn)));
   return {
-    top: toCheck.length ? sec(L.nCheckT, toCheck.length, checkRows) : '',
+    top: (wait.length ? sec(L.nWaitT, wait.length, waitRows) : '') + (toCheck.length ? sec(L.nCheckT, toCheck.length, checkRows) : ''),
     after: arrivals.length ? sec(L.nRegT, `${arrivals.filter(b => b.selfCheck?.regAt).length} / ${arrivals.length}`, regRows) : '',
   };
 }
 
 Object.assign(STAFF_ACTIONS, {
   guestlink: id => openGuestLink(id),
+  nightyes: id => {
+    const b = state.bookings.find(x => x.id === id), L = t(); if (!b?.selfCheck) return;
+    const bl = badGuest(b); if (bl && !confirm(`${L.blWarn(bl.name, bl.reason)}\n${L.nSure}`)) return;
+    delete b.selfCheck.noAt; b.selfCheck.okAt = new Date().toISOString();
+    logEvent('allow', b); save(); render();
+  },
+  nightno: id => {
+    const b = state.bookings.find(x => x.id === id); if (!b?.selfCheck) return;
+    delete b.selfCheck.okAt; b.selfCheck.noAt = new Date().toISOString();
+    logEvent('refuse', b); save(); render();
+  },
   nightok: id => {
     const b = state.bookings.find(x => x.id === id); if (!b) return;
     b.selfCheck.verified = new Date().toISOString();

@@ -3,7 +3,7 @@
 // Все имена, документы и телефоны выдуманы. Кнопка «Сбросить демо» возвращает исходную картину.
 'use strict';
 (function () {
-  const KEY = 'hostel.demo.v8';   // v8: год истории для раздела «Отчёты» — у всех демо пересоздаётся
+  const KEY = 'hostel.demo.v9';   // v9: год истории для «Отчётов» и подтверждение ночных гостей — у всех демо пересоздаётся
   const seeded = localStorage.getItem(KEY) && localStorage.getItem(STORE_KEY);
   window.resetDemo = () => { localStorage.removeItem(STORE_KEY); localStorage.removeItem(KEY); sessionStorage.clear(); location.href = location.pathname; };
   if (seeded) return;
@@ -86,13 +86,20 @@
   for (let j = L.length - 1; j >= 0; j--) if (nightIn.some(b => b.id === L[j].id) && ['in', 'paid'].includes(L[j].type)) L.splice(j, 1);
   nightIn.forEach(b => { b.paid = 0; });
   nightIn.forEach((b, i) => {
-    b.selfCheck = { regAt: iso(-1, 17 + i, 10), rulesAt: iso(-1, 17 + i, 10), photo: true, doorAt: iso(0, 2 + i, 40) };
+    b.selfCheck = { regAt: iso(-1, 17 + i, 10), rulesAt: iso(-1, 17 + i, 10), photo: true, okAt: iso(-1, 17 + i, 25), doorAt: iso(0, 2 + i, 40) };
     if (i === 1) b.selfCheck.helpAt = iso(0, 3, 35);
     L.push(ev(null, null, -1, 17 + i, 10, 'selfreg', b), ev(null, null, 0, 2 + i, 40, 'selfin', b), ev(null, null, 0, 2 + i, 41, 'door', b));
     if (i === 1) L.push(ev(null, null, 0, 3, 35, 'help', b));
   });
   const regToday = bk.find(b => b.from === D(0) && b.status === 'booked');
   if (regToday) { regToday.selfCheck = { regAt: iso(-1, 21, 30), rulesAt: iso(-1, 21, 30), photo: true }; L.push(ev(null, null, -1, 21, 30, 'selfreg', regToday)); }
+  // второй сегодняшний гость совпал со списком нежелательных: видно, как программа предупреждает (гость выдуман)
+  const badToday = bk.filter(b => b.from === D(0) && b.status === 'booked')[1];
+  if (badToday) {
+    Object.assign(badToday, { lastName: 'PETROV', firstName: 'KIRILL', name: 'PETROV KIRILL', docNumber: 'XX0000000', sex: 'M', selfCheck: { regAt: iso(-1, 21, 50), rulesAt: iso(-1, 21, 50), photo: true } });
+    L.filter(e => e.id === badToday.id).forEach(e => { e.name = badToday.name; });
+    L.push(ev(null, null, -1, 21, 50, 'selfreg', badToday));
+  }
   // способ оплаты: в основном наличные, часть картой, одна предоплата через Booking — выдумано
   L.filter(e => e.type === 'paid').forEach((e, i) => { e.method = ['cash', 'cash', 'card', 'cash', 'booking'][i % 5]; const b = bk.find(x => x.id === e.id); if (b) b.payMethod = e.method; });
   const pre = bk.find(b => b.status === 'booked' && !b.paid && b.from > D(0)); if (pre) pre.preauth = true;
