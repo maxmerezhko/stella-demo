@@ -13,7 +13,7 @@ const money = (n, cur = 'RSD') => `${new Intl.NumberFormat(LOCALE[lang]).format(
 const sumByCur = items => Object.entries(items.reduce((m, [n, c]) => (m[c || 'RSD'] = (m[c || 'RSD'] || 0) + n, m), {}));
 const moneyList = items => sumByCur(items).map(([c, n]) => money(n, c)).join(' + ');
 const bedOf = id => allBeds().find(x => x.id === id);
-const shortPlace = id => { const b = bedOf(id); return !b ? '' : b.room.private ? `${b.room.name} · Private` : `${b.room.name} · ${t().bedN(b.n)}`; };
+const shortPlace = id => { const b = bedOf(id); return !b ? '' : oneUnit(b.room) ? `${b.room.name} · Private` : `${b.room.name} · ${t().bedN(b.n)}`; };
 const roomOf = id => bedOf(id)?.room.name || '';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ini = n => esc((n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(s => s[0]).join('').toUpperCase());
@@ -177,11 +177,11 @@ function drawScheme() {
     const box = el('div', 'room ' + (busy === rb.length ? 'st-full' : busy ? 'st-part' : 'st-free'));
     box.style.flex = `${room.private ? 3 : Math.max(room.beds, 3)} 1 0`;
     const dots = list.map(({ b }) => `<i class="bed ${!b ? '' : b.status !== 'booked' && debtOf(b) > 0 ? 'busy debt' : toDay(b.from) === day ? 'busy arr' : 'busy'}"></i>`).join('');
-    box.innerHTML = `<span class="rn">${esc(room.name)}</span><span class="rs">${room.private ? L.priv : t().dormSize(room.beds)}</span><div class="beds">${dots}</div>`;
+    box.innerHTML = `<span class="rn">${esc(room.name)}</span><span class="rs">${room.private ? L.priv : t().dormSize(room.beds)}${room.sex ? (room.sex === 'M' ? ' ♂' : ' ♀') : ''}</span><div class="beds">${dots}</div>`;
     const debts = list.filter(x => x.b && x.b.status !== 'booked' && debtOf(x.b) > 0).length, arr = list.filter(x => x.b && toDay(x.b.from) === day).length;
     box.onmousemove = e => {
       const s = stage.getBoundingClientRect();
-      tip.innerHTML = `<b>${L.room(esc(room.name))} · ${room.private ? L.priv : t().dormSize(room.beds)}</b>${L.occ(busy, rb.length)}${debts ? ` · ${L.debtW}: ${debts}` : ''}${arr ? ` · ${L.arrW}: ${arr}` : ''}`;
+      tip.innerHTML = `<b>${L.room(esc(room.name))} · ${roomSize(room)}</b>${L.occ(busy, rb.length)}${debts ? ` · ${L.debtW}: ${debts}` : ''}${arr ? ` · ${L.arrW}: ${arr}` : ''}`;
       tip.style.left = `${e.clientX - s.left + 14}px`; tip.style.top = `${e.clientY - s.top + 14}px`; tip.style.opacity = 1;
     };
     box.onmouseleave = () => { tip.style.opacity = 0; };
@@ -235,7 +235,7 @@ const SHEETS = {
     const occ = nightOcc(todayN()), beds = allBeds();
     return head(L.rT, L.rS(occ.length, beds.length)) + `<ul class="list">${roomsOrdered().map(r => {
       const rb = beds.filter(b => b.room === r), free = rb.filter(b => !occ.some(x => x.bed === b.id)).length;
-      return `<li><span class="ini">${esc(r.name)}</span><button class="who" data-act="room" data-id="${r.id}"><b>${r.private ? L.priv : t().dormSize(r.beds)}</b><small>${esc(floorName(state.floors.find(f => f.id === r.floorId)))}</small></button><span class="tag ${free ? '' : 'red'}">${free ? L.freeN(free) : L.full}</span></li>`;
+      return `<li><span class="ini">${esc(r.name)}</span><button class="who" data-act="room" data-id="${r.id}"><b>${roomSize(r)}</b><small>${esc(floorName(state.floors.find(f => f.id === r.floorId)))}</small></button><span class="tag ${free ? '' : 'red'}">${free ? L.freeN(free) : L.full}</span></li>`;
     }).join('')}</ul><button class="more" data-view="grid">${L.navGrid} →</button>`;
   },
   room: (L, id) => {
@@ -243,12 +243,12 @@ const SHEETS = {
     const day = homeDay ?? todayN(), occ = nightOcc(day), rb = allBeds().filter(b => b.room === r);
     const busy = rb.filter(b => occ.some(x => x.bed === b.id)).length;
     const dayStr = fmtDate(fromDay(day));
-    return head(L.room(esc(r.name)), `${esc(floorName(state.floors.find(f => f.id === r.floorId)))} · ${r.private ? L.priv : t().dormSize(r.beds)} · ${L.occ(busy, rb.length)} · ${dayStr}`) +
+    return head(L.room(esc(r.name)), `${esc(floorName(state.floors.find(f => f.id === r.floorId)))} · ${roomSize(r)} · ${L.occ(busy, rb.length)} · ${dayStr}`) +
       `<ul class="list">${rb.map(bed => {
         const b = occ.find(x => x.bed === bed.id);
         if (!b) return `<li><span class="ini dashed">${bed.n}</span><span class="who"><b class="muted-b">${L.free}</b><small>${t().bedN(bed.n)}</small></span>${btn('book', bed.id, L.place, 'go')}</li>`;
         const tag = b.status !== 'booked' && debtOf(b) > 0 ? `<span class="tag red">${L.debtW} ${money(debtOf(b), b.currency)}</span>` : toDay(b.from) === day ? `<span class="tag y">${L.arrW}</span>` : b.price ? `<span class="tag">${L.paidW}</span>` : '';
-        return guestLi(b, `${t().bedN(bed.n)} · ${L.until(fmtDate(b.to))}`, tag);
+        return guestLi(b, [t().bedN(bed.n), L.until(fmtDate(b.to)), b.locker && `${L.lockerS} ${esc(b.locker)}`, b.towel && L.towelL.toLowerCase(), b.laundry && L.laundryL.toLowerCase()].filter(Boolean).join(' · '), tag);
       }).join('')}</ul><button class="more" data-view="grid">${L.navGrid} →</button>`;
   },
   nw: L => {

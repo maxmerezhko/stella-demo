@@ -8,15 +8,16 @@ const cloud = { me: null, save() {} };   // наполняет cloud.js
 const monthTitle = (y, m) => { const s = new Intl.DateTimeFormat(LOCALE[lang], { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m, 1))).replace(/\s?г\.$/, ''); return s[0].toUpperCase() + s.slice(1); };
 const weekday = d => new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'short', timeZone: 'UTC' }).format(new Date(d * 864e5)).replace('.', '');
 
-// Наш хостел: два этажа. Номера комнат 101…, 201… — их можно переименовать в окне «Этажи и комнаты».
+// Наш хостел: два этажа, по бланку Stella «PRVI SPRAT / DRUGI SPRAT» (23.12.2026). Номера комнат можно переименовать в окне «Этажи и комнаты».
+// 'P' — двухместная: две кровати, каждый гость записан отдельно (ему нужны свои eTurista, картон и налог).
 const room = (id, floorId, beds) => beds === 'P'
-  ? { id, floorId, name: id.slice(1), beds: 1, private: true }
+  ? { id, floorId, name: id.slice(1), beds: 2, private: true }
   : { id, floorId, name: id.slice(1), beds };
 const defaultLayout = () => ({
   floors: [{ id: 'f1', name: '1. sprat' }, { id: 'f2', name: '2. sprat' }],
   rooms: [
-    room('r101', 'f1', 'P'), room('r102', 'f1', 6), room('r103', 'f1', 10),
-    room('r104', 'f1', 6),   room('r105', 'f1', 4), room('r106', 'f1', 6),
+    room('r101', 'f1', 'P'), room('r102', 'f1', 6), { ...room('r103', 'f1', 10), sex: 'M' },
+    room('r104', 'f1', 6),   room('r105', 'f1', 4), room('r106', 'f1', 'P'),
     room('r201', 'f2', 'P'), room('r202', 'f2', 6), room('r203', 'f2', 8),
     room('r204', 'f2', 8),   room('r205', 'f2', 'P'), room('r206', 'f2', 'P'),
   ],
@@ -36,6 +37,7 @@ const DEFAULT_CHANNELS = [
   { id: 'direct', fixed: true, short: '', pct: 0 }, { id: 'walkin', fixed: true, short: '', pct: 0 },
   { id: 'booking1', name: 'Booking.com 1', short: 'B1', pct: 15 }, { id: 'booking2', name: 'Booking.com 2', short: 'B2', pct: 15 },
   { id: 'expedia', name: 'Expedia', short: 'EX', pct: 18 },
+  { id: 'hostelworld', name: 'Hostelworld', short: 'HW', pct: 15 }, { id: 'trip', name: 'Trip.com', short: 'TC', pct: 15 },
 ];
 const channels = () => state.channels || DEFAULT_CHANNELS;
 const channelOf = b => channels().find(c => c.id === (b.source || 'direct')) || { id: b.source, name: b.source, short: '?', pct: 0 };
@@ -62,7 +64,7 @@ function load() {
 
 // До 16.12.2026 этажей не было, а комнаты были по эскизу (6, 10, 4, 5, 8 коек + приватная).
 // Переносим такие данные в план по этажам; заселения переезжают в похожую комнату.
-const OLD_ROOM_MAP = { r6: 'r102', r10: 'r103', r4: 'r105', r5: 'r106', r8: 'r203', pr: 'r101', prr: 'r101', rrr: 'r101' };
+const OLD_ROOM_MAP = { r6: 'r102', r10: 'r103', r4: 'r105', r5: 'r204', r8: 'r203', pr: 'r101', prr: 'r101', rrr: 'r101' };
 function migrate(s) {
   // 17.12.2026 интерфейс переведён на сербский: «1 этаж» → «1. sprat».
   // Пустые поля данных хостела заполняем данными Stella Di Notte, заполненные не трогаем.
@@ -97,12 +99,23 @@ function blacklistMatch(last, first, doc) {
 
 // ---------- комнаты и койки
 const roomsOrdered = (s = state) => s.floors.flatMap(f => s.rooms.filter(r => r.floorId === f.id));
-const roomLabel = r => r.private ? `${r.name} · Private` : `${r.name} · ${P(r.beds, 'bed')}`;
+const sexWord = r => r.sex === 'M' ? t().rMale : r.sex === 'F' ? t().rFemale : '';
+const roomSize = r => r.private ? (r.beds > 1 ? `${t().priv}, ${P(r.beds, 'bed')}` : t().priv) : [t().dormSize(r.beds), sexWord(r)].filter(Boolean).join(', ');
+const oneUnit = r => r.private && r.beds < 2;   // комната, где койку выбирать не из чего
+const roomLabel = r => r.private ? `${r.name} · ${roomSize(r)}` : [r.name, P(r.beds, 'bed'), sexWord(r)].filter(Boolean).join(' · ');
+// тип комнаты одним списком: общая смешанная / мужская / женская / Private
+const ROOM_TYPES = () => [['dorm', t().rMixed], ['M', t().rMaleT], ['F', t().rFemaleT], ['private', 'Private']];
+const roomType = r => r.private ? 'private' : r.sex || 'dorm';
+function setRoomType(r, type) {
+  const was = !!r.private;
+  delete r.private; delete r.sex;
+  if (type === 'private') { r.private = true; if (!was) r.beds = 2; } else { if (type !== 'dorm') r.sex = type; if (was) r.beds = Math.max(r.beds, 4); }
+}
 const bedsOf = (s = state) => roomsOrdered(s).flatMap(r => {
   const floor = s.floors.find(f => f.id === r.floorId);
   return Array.from({ length: r.beds }, (_, i) => ({
     id: `${r.id}-${i + 1}`, room: r, floor, n: i + 1,
-    label: r.private ? roomLabel(r) : `${r.name} · ${t().bedN(i + 1)}`,
+    label: oneUnit(r) ? roomLabel(r) : `${r.name} · ${t().bedN(i + 1)}`,
   }));
 });
 const allBeds = () => bedsOf(state);
@@ -111,9 +124,9 @@ const allBeds = () => bedsOf(state);
 const placeText = bedId => {
   const b = allBeds().find(x => x.id === bedId);
   if (!b) return '';
-  return b.room.private
+  return oneUnit(b.room)
     ? t().placePriv(floorName(b.floor), b.room.name)
-    : t().placeDorm(floorName(b.floor), b.room.name, t().dormSize(b.room.beds), b.n);
+    : t().placeDorm(floorName(b.floor), b.room.name, roomSize(b.room), b.n);
 };
 
 const nightsOf = b => toDay(b.to) - toDay(b.from);
@@ -203,8 +216,8 @@ function render() {
     if (showFloors) grid.append(freeRow('floor-row', `${floorName(floor)} · ${P(floorBeds.length, 'bed')}`, new Set(floorBeds.map(b => b.id))));
     for (const r of state.rooms.filter(r => r.floorId === floor.id)) {
       const roomBeds = floorBeds.filter(b => b.room === r);
-      if (!r.private) grid.append(freeRow('room-row', roomLabel(r), new Set(roomBeds.map(b => b.id))));
-      for (const bed of roomBeds) grid.append(bedRow(bed, r.private ? roomLabel(r) : t().bedCapN(bed.n)));
+      if (!oneUnit(r)) grid.append(freeRow('room-row', roomLabel(r), new Set(roomBeds.map(b => b.id))));
+      for (const bed of roomBeds) grid.append(bedRow(bed, oneUnit(r) ? roomLabel(r) : t().bedCapN(bed.n)));
     }
   }
 
@@ -306,8 +319,9 @@ function fillBedSelect(sel) {
 const TEXT_FIELDS = ['lastName', 'firstName', 'sex', 'birthDate', 'birthPlace', 'birthCountry', 'citizenship',
   'phone', 'messenger', 'email', 'homeAddress', 'note',
   'docType', 'docNumber', 'docIssued', 'visa', 'entryDate', 'entryPlace', 'stayUntil',
-  'bed', 'from', 'to', 'status', 'currency', 'source'];
+  'bed', 'from', 'to', 'status', 'currency', 'source', 'locker'];
 const NUM_FIELDS = ['price', 'paid'];
+const BOOL_FIELDS = ['taxExempt', 'laundry', 'towel'];
 
 function openDialog(booking, preset = {}) {
   editingId = booking ? booking.id : null;
@@ -326,7 +340,7 @@ function openDialog(booking, preset = {}) {
   v.citizenship ??= v.country;
   v.docNumber ??= v.passport;
   for (const k of [...TEXT_FIELDS, ...NUM_FIELDS]) form.elements[k].value = v[k] ?? '';
-  form.elements.taxExempt.checked = !!v.taxExempt;
+  for (const k of BOOL_FIELDS) form.elements[k].checked = !!v[k];
   if (!form.elements.docType.value) form.elements.docType.value = 'Пасош';
   $('#dlg-title').textContent = booking ? booking.name : t().newGuestTitle;
   $('#delete').hidden = !booking;
@@ -342,7 +356,7 @@ function saveBooking() {
   const data = {};
   for (const k of TEXT_FIELDS) data[k] = f[k].value.trim();
   for (const k of NUM_FIELDS) data[k] = +f[k].value || 0;
-  data.taxExempt = f.taxExempt.checked;
+  for (const k of BOOL_FIELDS) data[k] = f[k].checked;
   data.name = [data.lastName, data.firstName].filter(Boolean).join(' ');
   if (!data.name) return showError(t().errName), null;
   if (!data.from || !data.to || toDay(data.to) <= toDay(data.from)) return showError(t().errDates), null;
@@ -368,11 +382,20 @@ function saveBooking() {
   return b;
 }
 
+// двухместная: кто уже записан на вторую кровать в эти даты, и что цена вводится на гостя
+function roomHint(bedId, from, to, n) {
+  const r = allBeds().find(x => x.id === bedId)?.room;
+  if (!r?.private || oneUnit(r)) return '';
+  const mates = n > 0 ? state.bookings.filter(b => b.id !== editingId && b.bed !== bedId && b.bed.startsWith(r.id + '-') && b.from < to && from < b.to) : [];
+  return [mates.length && t().roomMates(mates.map(b => b.name).join(', ')), t().pricePer].filter(Boolean).join(' · ');
+}
+
 function updateInfo() {
   const f = form.elements.from.value, to = form.elements.to.value;
   const n = f && to ? toDay(to) - toDay(f) : 0;
   $('#nights-info').textContent = n > 0 ? P(n, 'night') : '';
   $('#place-info').textContent = placeText(form.elements.bed.value);
+  $('#room-info').textContent = roomHint(form.elements.bed.value, f, to, n);
   const price = +form.elements.price.value || 0, paid = +form.elements.paid.value || 0, cur = form.elements.currency.value;
   const tmp = { price, from: f, to, currency: cur, birthDate: form.elements.birthDate.value, taxExempt: form.elements.taxExempt.checked };
   const stay = price * Math.max(n, 0), tax = n > 0 ? taxOf(tmp) : 0, total = n > 0 ? totalOf(tmp) : 0;
@@ -391,7 +414,8 @@ function updateInfo() {
     info.append(line);
   }
   const bl = blacklistMatch(form.elements.lastName.value, form.elements.firstName.value, form.elements.docNumber.value);
-  $('#form-warn').textContent = bl ? t().blWarn(bl.name, bl.reason) : '';
+  const rm = allBeds().find(x => x.id === form.elements.bed.value)?.room, sx = form.elements.sex.value;
+  $('#form-warn').textContent = [bl && t().blWarn(bl.name, bl.reason), rm?.sex && sx && sx !== rm.sex && t().sexWarn(rm.name, sexWord(rm))].filter(Boolean).join(' ');
   const miss = etMissing(Object.fromEntries(TEXT_FIELDS.map(k => [k, form.elements[k].value])));
   const et = $('#et-info');
   et.textContent = miss.length ? t().etMiss(miss.map(k => t().req[k]).join(', ')) : t().etOk;
@@ -553,14 +577,12 @@ function renderRooms() {
       const name = el('input', 'r-name'); name.value = r.name; name.placeholder = t().roomNamePh;
       name.oninput = () => { r.name = name.value; };
       const type = el('select');
-      type.append(new Option(t().dorm, 'dorm'), new Option('Private', 'private'));
-      type.value = r.private ? 'private' : 'dorm';
+      type.append(...ROOM_TYPES().map(([v, n]) => new Option(n, v)));
+      type.value = roomType(r);
       const bedsIn = el('input', 'r-beds'); bedsIn.type = 'number'; bedsIn.min = 1; bedsIn.max = 40; bedsIn.value = r.beds;
-      bedsIn.hidden = !!r.private;
       bedsIn.oninput = () => { r.beds = Math.max(1, Math.min(40, parseInt(bedsIn.value) || 1)); };
       type.onchange = () => {
-        if (type.value === 'private') { r.private = true; r.beds = 1; }
-        else { delete r.private; r.beds = Math.max(r.beds, 4); }
+        setRoomType(r, type.value);
         renderRooms();
       };
       const floorSel = el('select', 'r-floor');
@@ -568,7 +590,7 @@ function renderRooms() {
       floorSel.value = r.floorId;
       floorSel.title = t().moveFloor;
       floorSel.onchange = () => { r.floorId = floorSel.value; renderRooms(); };
-      line.append(name, type, bedsIn, el('span', 'muted', r.private ? '' : t().bedsShort), floorSel,
+      line.append(name, type, bedsIn, el('span', 'muted', t().bedsShort), floorSel,
         iconBtn('×', t().delRoom, () => { draft.rooms.splice(draft.rooms.indexOf(r), 1); renderRooms(); }));
       block.append(line);
     }

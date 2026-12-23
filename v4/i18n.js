@@ -40,7 +40,7 @@ const STR = {
     docNumber: 'Broj dokumenta', visa: 'Viza: vrsta, broj, mesto izdavanja', visaPh: 'ako je potrebna',
     entryDate: 'Datum ulaska u Srbiju', entryPlace: 'Mesto ulaska', entryPlacePh: 'npr. Аеродром Београд', stayUntil: 'Pravo boravka do',
     delete: 'Obriši', printKarton: '🖨 Beli karton', printKartonT: 'Sačuvaj i odštampaj prijavu i potvrdu', cancel: 'Otkaži', save: 'Sačuvaj',
-    roomsTitle: 'Spratovi i sobe', roomsHelp: 'Navedite koje sobe su na kom spratu. Zajednička soba ima krevete, Private soba se izdaje cela.', addFloor: '+ Sprat',
+    roomsTitle: 'Spratovi i sobe', roomsHelp: 'Navedite koje sobe su na kom spratu. Zajednička soba ima krevete, Private soba je zasebna: za svaki krevet upisuje se jedan gost.', addFloor: '+ Sprat',
     hostelTitle: 'Podaci hostela', hostelHelp: 'Štampaju se u belom kartonu kao adresa boravka gosta.',
     hName: 'Naziv', hNamePh: 'npr. Hostel Centar', hStreet: 'Ulica i broj', hStreetPh: 'npr. Кнез Михаилова 10', hCity: 'Grad / mesto', hCityPh: 'npr. Београд',
     hMun: 'Opština', hMunPh: 'npr. Стари град', hPhone: 'Telefon hostela', hSigner: 'Ko potpisuje karton (ovlašćeno lice)',
@@ -77,7 +77,7 @@ const STR = {
     docNumber: 'Номер документа', visa: 'Виза: вид, номер, где выдана', visaPh: 'если нужна',
     entryDate: 'Дата въезда в Сербию', entryPlace: 'Место въезда', entryPlacePh: 'напр. Аеродром Београд', stayUntil: 'Право пребывания до',
     delete: 'Удалить', printKarton: '🖨 Белый картон', printKartonT: 'Сохранить и напечатать пријаву и потврду', cancel: 'Отмена', save: 'Сохранить',
-    roomsTitle: 'Этажи и комнаты', roomsHelp: 'Укажите, какие комнаты на каком этаже. Общая комната — с кроватями, Private сдаётся целиком.', addFloor: '+ Этаж',
+    roomsTitle: 'Этажи и комнаты', roomsHelp: 'Укажите, какие комнаты на каком этаже. Общая комната — с кроватями, Private — отдельная комната: на каждую кровать записывается один гость.', addFloor: '+ Этаж',
     hostelTitle: 'Данные хостела', hostelHelp: 'Печатаются в белом картоне как адрес пребывания гостя. Пишите по-сербски.',
     hName: 'Название', hNamePh: 'напр. Hostel Centar', hStreet: 'Улица и номер', hStreetPh: 'напр. Кнез Михаилова 10', hCity: 'Город', hCityPh: 'напр. Београд',
     hMun: 'Община', hMunPh: 'напр. Стари град', hPhone: 'Телефон хостела', hSigner: 'Кто подписывает картон (ответственное лицо)',
@@ -114,7 +114,7 @@ const STR = {
     docNumber: 'Document number', visa: 'Visa: type, number, place of issue', visaPh: 'if needed',
     entryDate: 'Date of entry to Serbia', entryPlace: 'Place of entry', entryPlacePh: 'e.g. Аеродром Београд', stayUntil: 'Allowed to stay until',
     delete: 'Delete', printKarton: '🖨 White karton', printKartonT: 'Save and print the prijava and potvrda', cancel: 'Cancel', save: 'Save',
-    roomsTitle: 'Floors & rooms', roomsHelp: 'Say which rooms are on which floor. A dorm has beds; a Private room is let as a whole.', addFloor: '+ Floor',
+    roomsTitle: 'Floors & rooms', roomsHelp: 'Say which rooms are on which floor. A dorm has beds; a Private room is separate: enter one guest per bed.', addFloor: '+ Floor',
     hostelTitle: 'Hostel details', hostelHelp: 'Printed on the white karton as the guest’s address of stay. Write them in Serbian.',
     hName: 'Name', hNamePh: 'e.g. Hostel Centar', hStreet: 'Street and number', hStreetPh: 'e.g. Кнез Михаилова 10', hCity: 'City / town', hCityPh: 'e.g. Београд',
     hMun: 'Municipality', hMunPh: 'e.g. Стари град', hPhone: 'Hostel phone', hSigner: 'Who signs the karton (authorized person)',
@@ -510,3 +510,14 @@ Object.assign(STR.en, { nWaitT: 'Confirm entry for night guests', nPhoto: 'sent 
 Object.assign(STR.sr.ev, { allow: r => `dozvoljen samostalan ulazak, ${r}`, refuse: r => `odbijen samostalan ulazak, ${r}` });
 Object.assign(STR.ru.ev, { allow: r => `разрешён самостоятельный вход, ${r}`, refuse: r => `отказано в самостоятельном входе, ${r}` });
 Object.assign(STR.en.ev, { allow: r => `self check-in allowed, ${r}`, refuse: r => `self check-in refused, ${r}` });
+
+// поля с бланков Stella «Detalji o gostu» и типы комнат
+Object.assign(STR.sr, { rMale: 'muška', rFemale: 'ženska', rMixed: 'Zajednička, mešovita', rMaleT: 'Zajednička, muška', rFemaleT: 'Zajednička, ženska',
+  lockerL: 'Broj lokera', lockerS: 'loker', towelL: 'Peškir', laundryL: 'Pranje veša', pm_fx: 'Devizno (gotovina)', stFx: 'devizno — treba da bude u kasi',
+  roomMates: s => `U sobi je i: ${s}`, pricePer: 'cena je po gostu', sexWarn: (r, k) => `Soba ${r} je ${k}.` });
+Object.assign(STR.ru, { rMale: 'мужская', rFemale: 'женская', rMixed: 'Общая, смешанная', rMaleT: 'Общая, мужская', rFemaleT: 'Общая, женская',
+  lockerL: 'Номер шкафчика', lockerS: 'шкафчик', towelL: 'Полотенце', laundryL: 'Стирка', pm_fx: 'Валюта (наличные)', stFx: 'валютой — должно быть в кассе',
+  roomMates: s => `В комнате также: ${s}`, pricePer: 'цена за гостя', sexWarn: (r, k) => `Комната ${r} — ${k}.` });
+Object.assign(STR.en, { rMale: 'male', rFemale: 'female', rMixed: 'Dorm, mixed', rMaleT: 'Dorm, male', rFemaleT: 'Dorm, female',
+  lockerL: 'Locker number', lockerS: 'locker', towelL: 'Towel', laundryL: 'Laundry', pm_fx: 'Foreign cash', stFx: 'foreign cash — should be in the till',
+  roomMates: s => `Also in the room: ${s}`, pricePer: 'price is per guest', sexWarn: (r, k) => `Room ${r} is ${k}.` });

@@ -134,7 +134,7 @@ if (CLOUD) (() => {
   }
 
   // ---------- карточка открыта, а гостя в это время изменил другой работник
-  const FF = [...TEXT_FIELDS, ...NUM_FIELDS, 'payMethod', 'taxExempt', 'preauth'];
+  const FF = [...TEXT_FIELDS, ...NUM_FIELDS, 'payMethod', ...BOOL_FIELDS, 'preauth'];
   const getValue = k => { const e = form.elements[k]; return e.type === 'checkbox' ? e.checked : e.value; };
   const setValue = (k, v) => { const e = form.elements[k]; if (e.type === 'checkbox') e.checked = !!v; else e.value = v ?? ''; };
   function remoteEdit(doc, oldJson) {

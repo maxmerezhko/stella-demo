@@ -61,7 +61,7 @@ function renderPlan() {
     <div class="plan-ed">
       <aside>
         <div class="sec">${L.unplaced}</div>
-        ${unplaced.length ? unplaced.map(r => `<button class="pal room-pal" data-add-room="${r.id}"><b>${esc(r.name)}</b><small>${r.private ? L.priv : L.dormSize(r.beds)}</small></button>`).join('') : `<p class="empty">${L.allPlaced}</p>`}
+        ${unplaced.length ? unplaced.map(r => `<button class="pal room-pal" data-add-room="${r.id}"><b>${esc(r.name)}</b><small>${roomSize(r)}</small></button>`).join('') : `<p class="empty">${L.allPlaced}</p>`}
         <div class="sec">${L.addFix}</div>
         <div class="pal-grid">${Object.keys(FIX).map(k => `<button class="pal" data-add-fix="${k}">+ ${L.fixK[k]}</button>`).join('')}</div>
         <div class="sec">${L.fSize}</div>
@@ -70,8 +70,8 @@ function renderPlan() {
         <div class="sec">${L.selT}</div>
         ${sel ? `<div class="insp">
           ${selRoom ? `<label>${L.rnLbl}<input data-room="name" value="${esc(selRoom.name)}"></label>
-            <div class="dims"><label>${L.rtLbl}<select data-room="type"><option value="dorm"${selRoom.private ? '' : ' selected'}>${L.dorm}</option><option value="private"${selRoom.private ? ' selected' : ''}>Private</option></select></label>
-            ${selRoom.private ? '' : `<label>${L.rbLbl}<input type="number" min="1" max="40" data-room="beds" value="${selRoom.beds}"></label>`}</div>`
+            <div class="dims"><label>${L.rtLbl}<select data-room="type">${ROOM_TYPES().map(([v, n]) => `<option value="${v}"${roomType(selRoom) === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+            <label>${L.rbLbl}<input type="number" min="1" max="40" data-room="beds" value="${selRoom.beds}"></label></div>`
                     : `<label>${L.labelLbl}<input data-sel="label" value="${esc(sel.label || '')}" placeholder="${esc(L.fixK[sel.kind])}"></label>`}
           <div class="dims"><label>${L.wLbl}<input type="number" min="1" max="80" data-sel="w" value="${sel.w}"></label><label>${L.hLbl}<input type="number" min="1" max="60" data-sel="h" value="${sel.h}"></label></div>
           <button class="small" data-del-sel>${selRoom ? L.removeFromPlan : L.del}</button></div>` : `<p class="empty">${L.selNone}</p>`}
@@ -82,7 +82,7 @@ function renderPlan() {
           const r = it.kind === 'room' ? state.rooms.find(x => x.id === it.roomId) : null;
           const bad = lay.items.some(o => overlaps(it, o)) || it.x + it.w > lay.w || it.y + it.h > lay.h;
           return `<div class="pi pi-${it.kind}${it.id === planSel ? ' sel' : ''}${bad ? ' bad' : ''}" data-it="${it.id}" style="left:${it.x * CELL}px;top:${it.y * CELL}px;width:${it.w * CELL}px;height:${it.h * CELL}px">
-            ${r ? `<b>${esc(r.name)}</b><small>${r.private ? L.priv : L.dormSize(r.beds)}</small>` : `<span>${esc(fixLabel(it))}</span>`}<i class="rh" data-rh></i></div>`;
+            ${r ? `<b>${esc(r.name)}</b><small>${roomSize(r)}</small>` : `<span>${esc(fixLabel(it))}</span>`}<i class="rh" data-rh></i></div>`;
         }).join('')}
       </div></div>
     </div>`;
@@ -129,7 +129,7 @@ pv.addEventListener('change', e => {
   if (room && v.dataset.room) {
     const next = { ...room };
     if (v.dataset.room === 'name') next.name = v.value.trim() || room.name;
-    if (v.dataset.room === 'type') { if (v.value === 'private') { next.private = true; next.beds = 1; } else { delete next.private; next.beds = Math.max(room.beds, 4); } }
+    if (v.dataset.room === 'type') setRoomType(next, v.value);
     if (v.dataset.room === 'beds') next.beds = Math.max(1, Math.min(40, Math.round(+v.value) || 1));
     // нельзя убрать кровать, на которой есть бронь или гость
     const busy = state.bookings.find(b => b.bed.startsWith(room.id + '-') && +b.bed.slice(room.id.length + 1) > next.beds);

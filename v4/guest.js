@@ -136,7 +136,7 @@
 
       <div class="card ${reg ? '' : 'locked'}" id="access">
         <h2><span class="step">2</span>${L.s2}</h2>
-        ${allowed ? `<div class="status">✓ ${L.okT}</div><div class="bed">${room.private ? L.priv + ' ' + esc(room.name) : `${L.room} ${esc(room.name || '')} · ${L.bed(esc(bedN))}`}</div>
+        ${allowed ? `<div class="status">✓ ${L.okT}</div><div class="bed">${room.private && room.beds < 2 ? L.priv + ' ' + esc(room.name) : `${L.room} ${esc(room.name || '')} · ${L.bed(esc(bedN))}`}</div>
         <div class="muted">${floorN ? L.floor(floorN) : ''}</div>
         <h2 style="margin-top:14px;font-size:16px">${L.howT}</h2>
         <ol class="how">${L.how(esc(addr), esc(room.name || '')).map(x => `<li>${x}</li>`).join('')}</ol>

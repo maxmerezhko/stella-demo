@@ -5,7 +5,7 @@
 
 let rep = { m: 'day', d: null };   // какой период открыт: день / неделя / месяц / год и любой день внутри него
 const REP_MODES = ['day', 'week', 'month', 'year'];
-const REP_PAY = ['cash', 'card', 'booking'];   // как PAY_METHODS в pay.js, но он загружается позже
+const REP_PAY = ['cash', 'fx', 'card', 'booking'];   // как PAY_METHODS в pay.js, но он загружается позже
 
 const utcDay = (y, m, d) => Date.UTC(y, m, d) / 864e5;
 const nightsIn = (b, a, z) => Math.max(0, Math.min(toDay(b.to), z) - Math.max(toDay(b.from), a));

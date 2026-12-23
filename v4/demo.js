@@ -3,7 +3,7 @@
 // Все имена, документы и телефоны выдуманы. Кнопка «Сбросить демо» возвращает исходную картину.
 'use strict';
 (function () {
-  const KEY = 'hostel.demo.v9';   // v9: год истории для «Отчётов» и подтверждение ночных гостей — у всех демо пересоздаётся
+  const KEY = 'hostel.demo.v10';   // v10: комнаты и поля как на бланках Stella — у всех демо пересоздаётся
   const seeded = localStorage.getItem(KEY) && localStorage.getItem(STORE_KEY);
   window.resetDemo = () => { localStorage.removeItem(STORE_KEY); localStorage.removeItem(KEY); sessionStorage.clear(); location.href = location.pathname; };
   if (seeded) return;
@@ -20,6 +20,8 @@
     ['RICCI', 'GIA', 'IT', 'Italija'], ['MARTIN', 'NOAH', 'CA', 'Kanada'], ['YILMAZ', 'EMRE', 'TR', 'Turska'], ['IVANOVA', 'OLGA', 'KZ', 'Kazahstan'],
   ];
   const beds = allBeds();
+  const MEN = new Set(['JAN', 'MARCO', 'LUIS', 'PETR', 'TOM', 'JOHN', 'ERIK', 'RUI', 'ADAM', 'LUC', 'ZOLTÁN', 'MAX', 'NOAH', 'EMRE']);
+  const sexOf = p => MEN.has(p[1]) ? 'M' : 'F', fits = (bed, p) => !bed.room.sex || bed.room.sex === sexOf(p);
   // [кровать, с, по, статус, оплачено ночей, картон]
   const plan = [
     [0, -2, 2, 'in', 4, 1], [1, -1, 3, 'in', 1, 1], [2, -3, 1, 'in', 4, 1], [3, 0, 3, 'booked', 0, 0], [4, -2, 0, 'in', 2, 1],
@@ -29,15 +31,22 @@
     [40, -1, 0, 'in', 1, 1], [42, -2, 3, 'in', 5, 0], [44, 1, 4, 'booked', 0, 0], [46, -4, -1, 'out', 3, 1], [48, -1, 2, 'in', 3, 1],
     [50, 2, 5, 'booked', 0, 0], [55, -2, 1, 'in', 3, 1], [57, 0, 3, 'booked', 0, 0],
   ];
-  const price = b => b.room.private ? 4200 : b.room.beds >= 8 ? 1500 : 1800;
+  const price = b => b.room.private ? 2100 : b.room.beds >= 8 ? 1500 : 1800;
+  // в мужской комнате живут только мужчины: меняем местами с гостем из другой комнаты
+  const who = plan.map((_, i) => i);
+  plan.forEach((p, i) => {
+    if (fits(beds[p[0]], people[who[i]])) return;
+    const j = plan.findIndex((q, k) => q[3] === 'in' && !beds[q[0]].room.sex && fits(beds[p[0]], people[who[k]]));
+    if (j >= 0) [who[i], who[j]] = [who[j], who[i]];
+  });
   state.bookings = plan.filter(p => beds[p[0]]).map((p, i) => {
-    const [ln, fn, cc, country] = people[i % people.length], bed = beds[p[0]];
-    const eur = i % 9 === 4, pr = eur ? (bed.room.private ? 36 : 15) : price(bed);
+    const [ln, fn, cc, country] = people[who[i]], bed = beds[p[0]];
+    const eur = i % 9 === 4, pr = eur ? (bed.room.private ? 18 : 15) : price(bed);
     return {
       id: 'demo' + i, lastName: ln, firstName: fn, name: `${ln} ${fn}`, bed: bed.id, from: D(p[1]), to: D(p[2]), status: p[3],
       price: pr, currency: eur ? 'EUR' : 'RSD', paid: pr * p[4], kartonAt: p[5] ? iso(p[1], 15, 10) : null,
-      sex: i % 2 ? 'M' : 'F', birthDate: `${1985 + (i * 3) % 15}-0${1 + i % 9}-1${i % 9}`, birthPlace: country, birthCountry: country, citizenship: country, homeAddress: country,
-      source: ['booking1', 'booking1', 'expedia', 'direct', 'booking2', 'booking1', 'walkin'][i % 7], docType: 'Пасош', docNumber: `${cc}${4810230 + i * 7919}`, phone: '', email: '',
+      sex: sexOf(people[who[i]]), locker: p[3] === 'in' ? String(i + 1) : '', towel: p[3] === 'in' && i % 3 === 0, laundry: p[3] === 'in' && i % 7 === 2, birthDate: `${1985 + (i * 3) % 15}-0${1 + i % 9}-1${i % 9}`, birthPlace: country, birthCountry: country, citizenship: country, homeAddress: country,
+      source: ['booking1', 'booking1', 'expedia', 'direct', 'booking2', 'hostelworld', 'walkin'][i % 7], docType: 'Пасош', docNumber: `${cc}${4810230 + i * 7919}`, phone: '', email: '',
       entryDate: D(p[1]), entryPlace: !p[5] ? '' : i % 3 ? 'Aerodrom Nikola Tesla' : 'Batrovci',
     };
   });
@@ -101,7 +110,7 @@
     L.push(ev(null, null, -1, 21, 50, 'selfreg', badToday));
   }
   // способ оплаты: в основном наличные, часть картой, одна предоплата через Booking — выдумано
-  L.filter(e => e.type === 'paid').forEach((e, i) => { e.method = ['cash', 'cash', 'card', 'cash', 'booking'][i % 5]; const b = bk.find(x => x.id === e.id); if (b) b.payMethod = e.method; });
+  L.filter(e => e.type === 'paid').forEach((e, i) => { e.method = ['cash', 'fx', 'card', 'cash', 'booking'][i % 5]; const b = bk.find(x => x.id === e.id); if (b) b.payMethod = e.method; });
   const pre = bk.find(b => b.status === 'booked' && !b.paid && b.from > D(0)); if (pre) pre.preauth = true;
   // Прошлый год: выехавшие и оплатившие гости на каждой кровати, летом плотнее. Нужен разделу «Отчёты». Всё выдумано.
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -113,10 +122,11 @@
     let end = busy.length ? Math.min(...busy) : -Math.floor(rnd() * 7);
     while (end > -365) {
       const load = LOAD[new Date((d0 + end) * 864e5).getUTCMonth()], n = 3 + Math.floor(rnd() * 6), pr = price(bed);
-      const p = people[Math.floor(rnd() * people.length)], from = end - n;
+      let pi = Math.floor(rnd() * people.length); while (!fits(bed, people[pi])) pi = (pi + 1) % people.length;
+      const p = people[pi], from = end - n;
       const b = { id: `past${bi}-${-end}`, lastName: p[0], firstName: p[1], name: `${p[0]} ${p[1]}`, bed: bed.id, from: D(from), to: D(end), status: 'out', price: pr, currency: 'RSD',
-        citizenship: p[3], source: ['booking1', 'booking1', 'expedia', 'direct', 'booking2', 'walkin'][Math.floor(rnd() * 6)], kartonAt: iso(from, 15, 0) };
-      b.paid = totalOf(b); b.payMethod = ['cash', 'cash', 'cash', 'card', 'card', 'booking'][Math.floor(rnd() * 6)];
+        citizenship: p[3], source: ['booking1', 'booking1', 'expedia', 'direct', 'hostelworld', 'walkin'][Math.floor(rnd() * 6)], kartonAt: iso(from, 15, 0) };
+      b.paid = totalOf(b); b.payMethod = ['cash', 'cash', 'fx', 'card', 'card', 'booking'][Math.floor(rnd() * 6)];
       past.push(b); L.push(ev(null, null, from, 13 + Math.floor(rnd() * 9), Math.floor(rnd() * 60), 'paid', b, { amount: b.paid, method: b.payMethod }));
       end = from - Math.round(n * (1 / load - 1) * 2 * rnd());
     }

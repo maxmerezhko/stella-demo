@@ -725,5 +725,12 @@ html.ready #login { display: none; }
   .bars { gap: 4px; padding: 12px; } .bars-month { gap: 2px; } .bars-year em { font-size: 10px; } .bars-year small { font-size: 10px; }
   .rp-pays td { padding: 8px 10px; }
 }
+
+/* шкафчик, полотенце, стирка */
+.extras { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: end; margin-top: 10px; }
+fieldset .extras label.check { margin: 0 0 8px; }
+.room-hint { font-size: 13px; color: var(--ink-2); margin: 4px 0; }
+.room-hint:empty { display: none; }
+@media (max-width: 700px) { .extras { grid-template-columns: 1fr 1fr; } .extras > :first-child { grid-column: 1 / -1; } }
 .demo-reset,.demo-cmp{position:fixed;bottom:14px;z-index:50;font:500 12px var(--sans);color:var(--muted);background:#fff;border:1px solid var(--rule-2);border-radius:6px;padding:6px 10px;text-decoration:none}.demo-reset{left:14px}.demo-cmp{left:96px}
 @media print{.demo-reset,.demo-cmp{display:none!important}}
