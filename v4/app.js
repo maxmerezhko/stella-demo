@@ -1,7 +1,10 @@
-// Хостел: сетка коек (этажи → комнаты → койки × дни месяца). Данные хранятся в браузере (localStorage).
+// Хостел: сетка коек (этажи → комнаты → койки × дни месяца). Данные — в общей базе на сервере (cloud.js),
+// а в демо без сервера — в браузере (localStorage).
 'use strict';
 
 const STORE_KEY = 'hostel.v1';
+const CLOUD = document.documentElement.hasAttribute('data-cloud');   // метку ставит сервер: данные общие, вход по паролю
+const cloud = { me: null, save() {} };   // наполняет cloud.js
 const monthTitle = (y, m) => { const s = new Intl.DateTimeFormat(LOCALE[lang], { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m, 1))).replace(/\s?г\.$/, ''); return s[0].toUpperCase() + s.slice(1); };
 const weekday = d => new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'short', timeZone: 'UTC' }).format(new Date(d * 864e5)).replace('.', '');
 
@@ -50,7 +53,7 @@ let view = (() => { const td = todayStr(); return { y: +td.slice(0, 4), m: +td.s
 let editingId = null;
 
 function load() {
-  try {
+  if (!CLOUD) try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY));
     if (s && Array.isArray(s.rooms) && Array.isArray(s.bookings)) return migrate(s);
   } catch (e) { /* пусто или битые данные — начинаем с нуля */ }
@@ -73,15 +76,16 @@ function migrate(s) {
   });
   return { ...layout, bookings: s.bookings };
 }
-const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+const save = () => CLOUD ? cloud.save() : localStorage.setItem(STORE_KEY, JSON.stringify(state));
 
 // Журнал событий для «Истории» и «Оплат за сегодня». Пишется с 17.12.2026, прошлое не восстановить.
 function logEvent(type, b, extra = {}) {
   state.log = state.log || [];
   // каждое событие подписано тем, кто на смене (если смена открыта)
-  const sh = (state.shifts || []).find(x => !x.end);
-  state.log.push({ at: new Date().toISOString(), type, id: b.id, name: b.name, bed: b.bed, cur: b.currency, ...(sh ? { by: sh.staffId, shift: sh.id } : {}), ...extra });
-  if (state.log.length > 5000) state.log.splice(0, state.log.length - 5000);
+  const sh = CLOUD ? currentShift() : (state.shifts || []).find(x => !x.end);
+  state.log.push({ ...(CLOUD ? { k: crypto.randomUUID(), by: cloud.me?.id } : {}), at: new Date().toISOString(), type, id: b.id, name: b.name, bed: b.bed, cur: b.currency, ...(sh ? { by: sh.staffId, shift: sh.id } : {}), ...extra });
+  // на сервере журнал не режем: по нему считаются отчёты за год
+  if (!CLOUD && state.log.length > 5000) state.log.splice(0, state.log.length - 5000);
 }
 
 // Нежелательные гости: совпадение по номеру документа или по фамилии и имени (в любом порядке).
@@ -237,12 +241,13 @@ function render() {
   });
   grid.append(foot);
   if (typeof renderHome === 'function') renderHome();
+  if (typeof renderReports === 'function') renderReports();
   renderBackupBar();
 }
 
 // Пока данные живут только в браузере, раз в сутки напоминаем скачать копию (скачивает владелец по коду).
 function renderBackupBar() {
-  const bar = $('#backup-bar'); if (!bar) return;
+  const bar = $('#backup-bar'); if (!bar || CLOUD) return;   // на сервере копии делаются сами
   const last = state.lastExport ? Date.parse(state.lastExport) : 0, days = Math.floor((Date.now() - last) / 864e5);
   bar.hidden = !state.bookings.length || (last && Date.now() - last < 864e5);
   if (bar.hidden) return;
@@ -350,7 +355,7 @@ function saveBooking() {
     delete b.country; delete b.passport; // старые названия полей
     Object.assign(b, data);
     if (was.status !== b.status) logEvent(b.status, b);
-    if (b.paid > was.paid) logEvent('paid', b, { amount: b.paid - was.paid });
+    if (b.paid !== was.paid) logEvent('paid', b, { amount: b.paid - was.paid });   // исправили сумму вниз — в журнале минус, иначе отчёт завышен
   } else {
     b = { id: crypto.randomUUID(), created: new Date().toISOString(), ...data };
     state.bookings.push(b);
@@ -625,7 +630,8 @@ $('#import').onchange = async e => {
     const s = JSON.parse(await file.text());
     if (!Array.isArray(s.rooms) || !Array.isArray(s.bookings)) throw new Error();
     if (!confirm(t().importConfirm(s.bookings.length))) return;
-    state = migrate(s); save(); render();
+    if (CLOUD) cloud.import(s); else state = migrate(s);
+    save(); render();
   } catch { alert(t().importBad); }
   e.target.value = '';
 };

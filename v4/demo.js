@@ -3,7 +3,7 @@
 // Все имена, документы и телефоны выдуманы. Кнопка «Сбросить демо» возвращает исходную картину.
 'use strict';
 (function () {
-  const KEY = 'hostel.demo.v7';   // v5: настоящие сотрудники Stella и график смен — у всех демо пересоздаётся
+  const KEY = 'hostel.demo.v8';   // v8: год истории для раздела «Отчёты» — у всех демо пересоздаётся
   const seeded = localStorage.getItem(KEY) && localStorage.getItem(STORE_KEY);
   window.resetDemo = () => { localStorage.removeItem(STORE_KEY); localStorage.removeItem(KEY); sessionStorage.clear(); location.href = location.pathname; };
   if (seeded) return;
@@ -96,6 +96,25 @@
   // способ оплаты: в основном наличные, часть картой, одна предоплата через Booking — выдумано
   L.filter(e => e.type === 'paid').forEach((e, i) => { e.method = ['cash', 'cash', 'card', 'cash', 'booking'][i % 5]; const b = bk.find(x => x.id === e.id); if (b) b.payMethod = e.method; });
   const pre = bk.find(b => b.status === 'booked' && !b.paid && b.from > D(0)); if (pre) pre.preauth = true;
+  // Прошлый год: выехавшие и оплатившие гости на каждой кровати, летом плотнее. Нужен разделу «Отчёты». Всё выдумано.
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const LOAD = [.45, .5, .55, .65, .75, .8, .88, .9, .75, .65, .55, .6];   // загрузка по месяцам
+  bk.filter(b => b.from < D(-1) && b.paid).forEach((b, i) => L.push(ev(null, null, toDay(b.from) - d0, 15 + i % 6, 20, 'paid', b, { amount: b.paid, method: i % 3 ? 'cash' : 'card' })));
+  const past = [];
+  beds.forEach((bed, bi) => {
+    const busy = bk.filter(b => b.bed === bed.id && b.from <= D(0)).map(b => toDay(b.from) - d0);
+    let end = busy.length ? Math.min(...busy) : -Math.floor(rnd() * 7);
+    while (end > -365) {
+      const load = LOAD[new Date((d0 + end) * 864e5).getUTCMonth()], n = 3 + Math.floor(rnd() * 6), pr = price(bed);
+      const p = people[Math.floor(rnd() * people.length)], from = end - n;
+      const b = { id: `past${bi}-${-end}`, lastName: p[0], firstName: p[1], name: `${p[0]} ${p[1]}`, bed: bed.id, from: D(from), to: D(end), status: 'out', price: pr, currency: 'RSD',
+        citizenship: p[3], source: ['booking1', 'booking1', 'expedia', 'direct', 'booking2', 'walkin'][Math.floor(rnd() * 6)], kartonAt: iso(from, 15, 0) };
+      b.paid = totalOf(b); b.payMethod = ['cash', 'cash', 'cash', 'card', 'card', 'booking'][Math.floor(rnd() * 6)];
+      past.push(b); L.push(ev(null, null, from, 13 + Math.floor(rnd() * 9), Math.floor(rnd() * 60), 'paid', b, { amount: b.paid, method: b.payMethod }));
+      end = from - Math.round(n * (1 / load - 1) * 2 * rnd());
+    }
+  });
+  bk.push(...past);
   state.log = L.sort((a, b) => a.at.localeCompare(b.at));
 
   state.lastExport = new Date().toISOString();

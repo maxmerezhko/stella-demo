@@ -10,9 +10,9 @@ let histFilter = 'all';
 const staffList = () => state.staff || [];
 const staffById = id => staffList().find(s => s.id === id);
 const staffName = id => (staffById(id) || (state.staffArchive || []).find(s => s.id === id))?.name || '';
-const currentShift = () => (state.shifts || []).find(s => !s.end) || null;
+const currentShift = () => (state.shifts || []).find(s => !s.end && (!CLOUD || s.staffId === cloud.me?.id)) || null;   // с сервером — только своя
 const onShift = () => staffById(currentShift()?.staffId) || null;
-const ownerOpen = () => onShift()?.role === 'owner' || sessionStorage.getItem('hostel.owner') === '1';
+const ownerOpen = () => CLOUD ? cloud.me?.role === 'owner' : onShift()?.role === 'owner' || sessionStorage.getItem('hostel.owner') === '1';
 const owners = () => staffList().filter(s => s.role === 'owner');
 const genRecovery = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('').replace(/(.{3})(?=.)/g, '$1-');
 const clock = iso => new Date(iso).toTimeString().slice(0, 5);
@@ -21,7 +21,7 @@ const durationOf = (a, b) => { const m = Math.max(0, Math.round((Date.parse(b ||
 
 // Код первой версии (один на всех) становится кодом владельца.
 function migrateStaff() {
-  if (state.staff || !state.adminPin) return;
+  if (CLOUD || state.staff || !state.adminPin) return;
   state.staff = [{ id: crypto.randomUUID(), name: t().ownerDefault, role: 'owner', pin: state.adminPin, created: new Date().toISOString() }];
   delete state.adminPin;
   state.recovery = genRecovery();
@@ -54,7 +54,7 @@ function shiftTile(L) {
 }
 function shiftChip(L) {
   const sh = currentShift(), who = onShift();
-  return sh && who ? `<span class="dot on"></span>${esc(who.name)} · ${L.since(clock(sh.start))}` : `<span class="dot"></span>${L.shiftNone}`;
+  return sh && who ? `<span class="dot on"></span>${esc(who.name)} · ${L.since(clock(sh.start))}` : `<span class="dot"></span>${CLOUD && cloud.me ? esc(cloud.me.name) + ' · ' : ''}${L.shiftNone}`;
 }
 
 // ---------- окна
@@ -143,7 +143,7 @@ function startShift(s) {
   save(); render();
   openSheet(state.recoveryPending && s.role === 'owner' ? 'recovery' : 'shift');
 }
-const needOwner = then => ownerOpen() ? then() : askPin({ mode: 'owner', then: () => { sessionStorage.setItem('hostel.owner', '1'); then(); } });
+const needOwner = then => ownerOpen() ? then() : CLOUD ? openSheet('onlyowner') : askPin({ mode: 'owner', then: () => { sessionStorage.setItem('hostel.owner', '1'); then(); } });
 
 // ---------- график смен (распоред): типы смен + кто в какую смену стоит по датам
 // state.shiftTypes = [{ name, from, to }], state.roster = { 'YYYY-MM-DD': [staffId для каждой смены] }

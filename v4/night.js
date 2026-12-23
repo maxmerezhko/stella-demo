@@ -17,7 +17,7 @@ window.openDialog = function (booking, preset) {
   _openDialog(booking, preset);
   const L = t(), bar = document.querySelector('#booking-dialog .dlg-actions');
   bar.querySelector('.gl')?.remove(); document.getElementById('self-info')?.remove();
-  if (!booking) return;
+  if (!booking || CLOUD) return;   // страница гостя пока есть только в демо
   bar.querySelector('.spacer').insertAdjacentHTML('afterend', `<button type="button" class="ghost gl">🔗 ${L.glBtn}</button>`);
   bar.querySelector('.gl').onclick = e => openGuestLink(booking.id, e.currentTarget);
   const sc = booking.selfCheck || {};
@@ -27,6 +27,7 @@ window.openDialog = function (booking, preset) {
 
 // блоки на главной: что видит персонал утром и днём
 function nightSections(L, row, sec, btn) {
+  if (CLOUD) return { top: '', after: '' };
   const ds = todayStr();
   const toCheck = state.bookings.filter(b => b.selfCheck?.doorAt && !b.selfCheck.verified);
   const arrivals = state.bookings.filter(b => b.from === ds && b.status === 'booked');

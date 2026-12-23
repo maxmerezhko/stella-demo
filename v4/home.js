@@ -43,6 +43,7 @@ function renderHome() {
   const name = (state.hostel?.name || '').replace(/^hostel\s+/i, '');
   $('#brand-name').textContent = name || L.brand;
   $('#shift-chip').innerHTML = shiftChip(L);
+  $('#nav-reports').hidden = CLOUD && !ownerOpen();   // с сервером отчёты видит только владелец
   document.title = state.hostel?.name || L.title;
   const dateStr = new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   $('#dateline').textContent = dateStr[0].toUpperCase() + dateStr.slice(1);
@@ -288,6 +289,7 @@ ov.addEventListener('click', e => {
   doAct(e);
 });
 $('#home-view').addEventListener('click', doAct);
+$('#reports-view').addEventListener('click', doAct);
 function doAct(e) {
   const a = e.target.closest('[data-act]'); if (!a) return;
   const id = a.dataset.id, b = state.bookings.find(x => x.id === id);
@@ -312,14 +314,17 @@ $('#search').addEventListener('keydown', e => {
   if (q.length >= 2) openSheet('search', q);
 });
 function showView(v) {
-  const hash = { grid: '#raspored', plan: PLAN_HASH }[v] || '';
+  if (v === 'reports' && !ownerOpen()) return needOwner(() => { closeSheet(); showView('reports'); });
+  const hash = { grid: '#raspored', reports: '#izvestaji', plan: PLAN_HASH }[v] || '';
   $('#home-view').hidden = v !== 'home';
   $('#grid-view').hidden = v !== 'grid';
   $('#plan-view').hidden = v !== 'plan';
+  $('#reports-view').hidden = v !== 'reports';
   document.querySelectorAll('.views [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname + location.search);
   if (v === 'grid') scrollToToday();
   if (v === 'plan') renderPlan();
+  if (v === 'reports') renderReports();
 }
 window.addEventListener('hashchange', () => { if (location.hash === PLAN_HASH) showView('plan'); });
 document.addEventListener('click', e => {
@@ -331,4 +336,4 @@ $('#go-home').onclick = () => showView('home');
 $('#shift-chip').onclick = () => openSheet('shift');
 
 renderHome();
-showView(location.hash === '#raspored' ? 'grid' : location.hash === PLAN_HASH ? 'plan' : 'home');
+showView(location.hash === '#raspored' ? 'grid' : location.hash === '#izvestaji' && ownerOpen() ? 'reports' : location.hash === PLAN_HASH ? 'plan' : 'home');
