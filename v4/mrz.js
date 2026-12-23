@@ -6,6 +6,7 @@ const MRZ = (() => {
   const A3 = Object.fromEntries(('AFGAF ALBAL DZADZ ANDAD AGOAO ATGAG ARGAR ARMAM AUSAU AUTAT AZEAZ BHSBS BHRBH BGDBD BRBBB BLRBY BELBE BLZBZ BENBJ BTNBT BOLBO BIHBA BWABW BRABR BRNBN BGRBG BFABF BDIBI KHMKH CMRCM CANCA CPVCV CAFCF TCDTD CHLCL CHNCN COLCO COMKM COGCG CODCD CRICR CIVCI HRVHR CUBCU CYPCY CZECZ DNKDK DJIDJ DMADM DOMDO ECUEC EGYEG SLVSV GNQGQ ERIER ESTEE SWZSZ ETHET FJIFJ FINFI FRAFR GABGA GMBGM GEOGE DEUDE GHAGH GRCGR GRDGD GTMGT GINGN GNBGW GUYGY HTIHT HNDHN HUNHU ISLIS INDIN IDNID IRNIR IRQIQ IRLIE ISRIL ITAIT JAMJM JPNJP JORJO KAZKZ KENKE KIRKI PRKKP KORKR KWTKW KGZKG LAOLA LVALV LBNLB LSOLS LBRLR LBYLY LIELI LTULT LUXLU MDGMG MWIMW MYSMY MDVMV MLIML MLTMT MHLMH MRTMR MUSMU MEXMX FSMFM MDAMD MCOMC MNGMN MNEME MARMA MOZMZ MMRMM NAMNA NRUNR NPLNP NLDNL NZLNZ NICNI NERNE NGANG MKDMK NORNO OMNOM PAKPK PLWPW PANPA PNGPG PRYPY PERPE PHLPH POLPL PRTPT QATQA ROUROxRUSRU RWARW KNAKN LCALC VCTVC WSMWS SMRSM STPST SAUSA SENSN SRBRS SYCSC SLESL SGPSG SVKSK SVNSI SLBSB SOMSO ZAFZA SSDSS ESPES LKALK SDNSD SURSR SWESE CHECH SYRSY TWNTW TJKTJ TZATZ THATH TLSTL TGOTG TONTO TTOTT TUNTN TURTR TKMTM TUVTV UGAUG UKRUA AREAE GBRGB USAUS URYUY UZBUZ VUTVU VATVA VENVE VNMVN YEMYE ZMBZM ZWEZW PSEPS RKSXK HKGHK MACMO GBDGB GBNGB GBOGB GBPGB GBSGB')
     .replace('ROUROx', 'ROURO ').split(' ').map(x => [x.slice(0, 3), x.slice(3)]));
   A3.D = 'DE'; A3.KOS = 'XK';
+  const NO_LAND = ['UTO', 'XXA', 'XXB', 'XXC', 'XXX', 'UNO', 'UNA', 'EUE'];   // верные коды без страны: образцы, лица без гражданства, ООН, ЕС
   const val = c => c === '<' ? 0 : c >= '0' && c <= '9' ? +c : c >= 'A' && c <= 'Z' ? c.charCodeAt(0) - 55 : NaN;
   const check = s => String([...s].reduce((a, c, i) => a + val(c) * [7, 3, 1][i % 3], 0) % 10);
   const DIG = { O: '0', Q: '0', D: '0', U: '0', I: '1', L: '1', Z: '2', S: '5', G: '6', B: '8', T: '7', A: '4' };
@@ -52,7 +53,8 @@ const MRZ = (() => {
     const checks = { docNumber: num.ok, birthDate: birth.ok, expiry: exp.ok };
     return { type, docType: L[0][0] === 'P' ? 'passport' : L[0][0] === 'I' || L[0][0] === 'A' || L[0][0] === 'C' ? 'id' : 'other',
       lastName: nm.last, firstName: nm.first, docNumber: num.v.replace(/</g, ''), birthDate: birth.v, expiry: exp.v, sex,
-      nationality: nat, issuer, checks, score: Object.values(checks).filter(Boolean).length + (nat.iso2 ? 0.5 : 0) + (nm.last ? 0.25 : 0), fixed: !!num.fixed, lines: L };
+      nationality: nat, issuer, checks, score: Object.values(checks).filter(Boolean).length + (nat.iso2 || NO_LAND.includes(nat.iso3) ? 0.5 : 0) + (nm.last ? 0.25 : 0), fixed: !!num.fixed, lines: L,
+      sure: (num.ok && !num.fixed) + birth.ok + exp.ok >= 2 };   // меньше двух сошедшихся контрольных цифр — случайный текст
   }
 
   // Ищет в распознанном тексте строки кода и возвращает лучший вариант (или null).
@@ -77,7 +79,7 @@ const MRZ = (() => {
     if (!expiry) return '';
     const T = String(text).toUpperCase(), found = new Set();
     const add = (d, m, y) => {
-      if (y < 100) y += 2000;
+      if (y < 100) y += 2000 + y > now.getFullYear() ? 1900 : 2000;
       const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, t = new Date(iso + 'T00:00:00Z');
       if (!isNaN(t) && t.toISOString().slice(0, 10) === iso && t <= now && iso !== birth) found.add(iso);
     };

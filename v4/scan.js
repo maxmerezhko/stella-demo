@@ -15,26 +15,51 @@ function ocrWorker(lang) {
   })().catch(e => { delete ocrWorkers[lang]; throw e; });
 }
 
-// PDF от сканера — это почти всегда одна картинка JPEG внутри; достаём её без тяжёлой библиотеки
-async function pdfImage(file) {
-  const u = new Uint8Array(await file.arrayBuffer()); let best = null;
+// PDF: сначала берём картинки JPEG, которые лежат внутри (так сохраняют сканеры, качество без потерь)…
+async function pdfImages(file) {
+  const u = new Uint8Array(await file.arrayBuffer()), END = [101, 110, 100, 115, 116, 114, 101, 97, 109], out = [];   // endstream
   for (let i = 0; i < u.length - 3; i++) {
     if (u[i] !== 0xFF || u[i + 1] !== 0xD8 || u[i + 2] !== 0xFF) continue;
-    let j = i + 3; const END = [101, 110, 100, 115, 116, 114, 101, 97, 109];   // endstream
-    while (j < u.length && !END.every((c, k) => u[j + k] === c)) j++;
-    if (!best || j - i > best.length) best = u.subarray(i, j);
-    i = j;
+    let j = i + 3; while (j < u.length && !END.every((c, k) => u[j + k] === c)) j++;
+    out.push(u.subarray(i, j)); i = j;
   }
-  if (!best) throw new Error('pdf');
-  return new Blob([best], { type: 'image/jpeg' });
+  const res = [];
+  for (const x of out.sort((a, b) => b.length - a.length).slice(0, 6)) try { const c = await imageCanvas(new Blob([x], { type: 'image/jpeg' })); if (c.srcWidth >= 400) res.push(c); } catch { /* не картинка — пропускаем */ }
+  return res;
 }
-async function toCanvas(file) {
-  const blob = file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? await pdfImage(file) : file;
-  let bmp; try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch { throw new Error('image'); }
+// …а если кода в них нет — рисуем сами страницы: так читаются любые PDF
+async function pdfPages(file) {
+  const dir = new URL('vendor/pdf/', document.baseURI).href, lib = await import(dir + 'pdf.min.js');
+  lib.GlobalWorkerOptions.workerSrc = dir + 'pdf.worker.min.js';
+  const task = lib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }), res = [];
+  try {
+    const doc = await task.promise;
+    for (let n = 1; n <= Math.min(doc.numPages, 4); n++) {
+      const page = await doc.getPage(n), v = page.getViewport({ scale: 1 }), viewport = page.getViewport({ scale: 2200 / Math.max(v.width, v.height) }), c = document.createElement('canvas');
+      c.width = Math.round(viewport.width); c.height = Math.round(viewport.height);
+      await page.render({ canvasContext: c.getContext('2d'), viewport }).promise;
+      res.push(await imageCanvas(c));
+    }
+  } finally { task.destroy(); }
+  return res;
+}
+async function imageCanvas(src) {
+  let bmp; try { bmp = await createImageBitmap(src, { imageOrientation: 'from-image' }); } catch { throw new Error('image'); }
   const k = Math.min(2, 2200 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.srcWidth = bmp.width;
   const g = c.getContext('2d'); g.filter = 'grayscale(1)'; g.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
   return c;
+}
+// Читает файл: сначала быстро все картинки как есть, и только потом с поворотами и выравниванием.
+async function readFile(file) {
+  let imgs, best = null; const end = performance.now() + 15000;
+  const pass = async (list, quick) => { for (const c of list) { const r = await readMrz(c, quick, end); if (r && (!best || r.score > best.score)) best = r; if (best?.score >= 3.5) return true; } return false; };
+  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+    imgs = await pdfImages(file); if (await pass(imgs, true)) return best;
+    try { imgs = await pdfPages(file); } catch (e) { console.warn('pdf', e); if (!imgs.length) throw new Error('pdf'); }
+    if (await pass(imgs, true)) return best;
+  } else imgs = [await imageCanvas(file)];
+  await pass(imgs, false); return best;
 }
 function rotated(src, deg) {
   if (!deg) return src;
@@ -57,16 +82,17 @@ function skewOf(src) {
   }
   return best;
 }
-async function readMrz(canvas) {
+async function readMrz(canvas, quick, end = Infinity) {
   const w = await ocrWorker('mrz'), good = []; let best = null, img = canvas, deg0 = 0;
   const attempt = async deg => {
+    if (performance.now() > end) return true;   // дольше ждать незачем: проще переснять
     const c = rotated(canvas, deg), r = MRZ.parse((await w.recognize(c)).data.text);
     if (r?.score >= 3.5) good.push(r);
     if (r && (!best || r.score > best.score)) { best = r; img = c; deg0 = deg; }
     return best?.score >= 3.5;
   };
   const done = async () => {
-    if (await attempt(0)) return;
+    if (await attempt(0) || quick) return;
     const s0 = skewOf(canvas); if (s0 && await attempt(s0)) return;
     if (await attempt(180 + s0)) return;
     const s90 = skewOf(rotated(canvas, 90));
@@ -81,7 +107,8 @@ async function readMrz(canvas) {
     const key = r => `${r.docNumber}|${r.lastName}|${r.firstName}`, n = r => good.filter(x => key(x) === key(r)).length;
     good.sort((a, b) => n(b) - n(a)); best = { ...good[0], unsure: n(good[0]) < 2 };
   }
-  return best && best.score >= 1 ? { ...best, img } : null;
+  // контрольные цифры не сошлись — это не паспорт, а похожий текст: лучше сказать «не прочитано», чем заполнить чужим
+  return best?.sure ? { ...best, img } : null;
 }
 
 // ---------- страны: код из паспорта ↔ название по-сербски (так они записаны в карточках)
@@ -121,7 +148,7 @@ async function scanFiles(files) {
   zoneState('busy', L.scBusy, L.scBusyS);
   let best = null, err = 'scNoCode';
   for (const f of files.slice(0, 4)) {
-    try { const r = await readMrz(await toCanvas(f)); if (r && (!best || r.score > best.score)) best = r; if (best?.score >= 3.5) break; }
+    try { const r = await readFile(f); if (r && (!best || r.score > best.score)) best = r; if (best?.score >= 3.5) break; }
     catch (e) { console.warn('scan', e); err = e.message === 'pdf' ? 'scPdf' : e.message === 'image' ? 'scImage' : 'scFail'; }
   }
   if (!live()) return;   // карточку закрыли или бросили другой скан — чужие данные не подставляем
