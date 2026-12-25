@@ -13,8 +13,10 @@ const money = (n, cur = 'RSD') => `${new Intl.NumberFormat(LOCALE[lang]).format(
 const sumByCur = items => Object.entries(items.reduce((m, [n, c]) => (m[c || 'RSD'] = (m[c || 'RSD'] || 0) + n, m), {}));
 const moneyList = items => sumByCur(items).map(([c, n]) => money(n, c)).join(' + ');
 const bedOf = id => allBeds().find(x => x.id === id);
-const shortPlace = id => { const b = bedOf(id); return !b ? '' : oneUnit(b.room) ? `${b.room.name} · Private` : `${b.room.name} · ${t().bedN(b.n)}`; };
-const roomOf = id => bedOf(id)?.room.name || '';
+const shortPlace = id => { const b = bedOf(id); return !b ? '' : b.room.apt ? b.label : oneUnit(b.room) ? `${b.room.name} · Private` : `${b.room.name} · ${t().bedN(b.n)}`; };
+const roomOf = id => (bedOf(id)?.room || state.rooms.find(r => r.id === id))?.name || '';
+// «Soba 103» — подпись записи об уборке в журнале; кровать дописывает evText
+const cleanName = key => { const r = state.rooms.find(x => x.id === key || key.startsWith(x.id + '-')); return !r ? '' : r.apt ? r.name : t().room(r.name); };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ini = n => esc((n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(s => s[0]).join('').toUpperCase());
 const isToday = iso => iso && fromDay(Math.floor((Date.parse(iso) - new Date().getTimezoneOffset() * 6e4) / 864e5)) === todayStr();
@@ -34,17 +36,19 @@ function today() {
     paidToday: (state.log || []).filter(e => e.type === 'paid' && isToday(e.at)),
   };
 }
-const nightOcc = day => state.bookings.filter(b => occupiesNight(b, day));
+const nightOcc = day => state.bookings.filter(b => occupiesNight(b, day) && !aptOf(b.bed));
 
 // ---------- главный экран
 function renderHome() {
-  const L = t(), d = todayN(), T = today(), beds = allBeds();
+  const L = t(), d = todayN(), T = today(), beds = hostelBeds();
   if (homeDay == null) homeDay = d;
   const name = (state.hostel?.name || '').replace(/^hostel\s+/i, '');
   $('#brand-name').textContent = name || L.brand;
   $('#shift-chip').innerHTML = shiftChip(L);
   $('#nav-reports').hidden = CLOUD && !ownerOpen();   // с сервером отчёты видит только владелец
   document.title = state.hostel?.name || L.title;
+  $('#nav-apt').hidden = !aptsOf().length && !ownerOpen();
+  if (CLOUD && cloud.me?.role === 'cleaner') return;   // уборщица видит только свой раздел
   const dateStr = new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   $('#dateline').textContent = dateStr[0].toUpperCase() + dateStr.slice(1);
 
@@ -68,12 +72,14 @@ function renderHome() {
     return `<button class="room ${busy === rb.length ? 'full' : ''}" data-act="room" data-id="${r.id}"><b>${esc(r.name)}</b> ${busy}/${rb.length}<i style="--p:${rb.length ? busy / rb.length * 100 : 0}%"></i></button>`;
   }).join('')}</div>`).join('');
 
+  const toClean = dirtyGroups().length;
   const night = typeof nightSections === 'function' ? nightSections(L, row, sec, btn) : { top: '', after: '' };
   $('#home-view').innerHTML = `
     <div class="main-col">
       <div class="sum">
         <button data-open="guests"><b>${T.inHouse.length}</b>${L.inHostel}</button>
         <button data-open="rooms"><b>${beds.length - occ.length} / ${beds.length}</b>${L.v4free}</button>
+        ${toClean ? `<button data-view="clean"><b>${toClean}</b>${L.cn.sum}</button>` : ''}
         <button data-open="guests"><b>${T.arrivals.length}</b>${L.arrive}</button>
         <button data-open="guests"><b>${T.departures.length}</b>${L.leave}</button>
         <button data-open="pay" class="${T.debtors.length ? 'r' : ''}"><b>${debtSum.length ? esc(moneyList(debtSum)) : '0'}</b>${T.debtors.length ? L.payOwe(T.debtors.length) : L.payNone}</button>
@@ -102,7 +108,7 @@ function renderHome() {
 
 // ---------- v4: плоская схема этажей (вид сверху), размеры в процентах — тянется под любой экран
 function flatScheme(L) {
-  const d = todayN(), day = homeDay, occ = nightOcc(day), beds = allBeds();
+  const d = todayN(), day = homeDay, occ = nightOcc(day), beds = allBeds(), dirty = day === d ? dirtyMap() : new Map();
   const wd = n => new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'short', timeZone: 'UTC' }).format(new Date(n * 864e5)).replace('.', '');
   if (homeWin == null || day < homeWin || day > homeWin + 7) homeWin = day === d ? d - 1 : day - 1;
   const days = Array.from({ length: 8 }, (_, i) => homeWin + i);
@@ -117,15 +123,15 @@ function flatScheme(L) {
       const rb = fb.filter(b => b.room === r);
       const dots = rb.map(bed => {
         const b = occ.find(x => x.bed === bed.id);
-        const c = !b ? '' : b.status !== 'booked' && debtOf(b) > 0 ? 'd' : toDay(b.from) === day && b.status === 'booked' ? 'a' : 'b';
-        return `<i class="${c}" title="${b ? esc(b.name) : L.free}"></i>`;
+        const c = !b ? (dirtyHas(dirty, bed.id) ? 'c' : '') : b.status !== 'booked' && debtOf(b) > 0 ? 'd' : toDay(b.from) === day && b.status === 'booked' ? 'a' : 'b';
+        return `<i class="${c}" title="${b ? esc(b.name) : c === 'c' ? L.cn.need : L.free}"></i>`;
       }).join('');
       const nb = rb.filter(bed => occ.some(x => x.bed === bed.id)).length;
       return `<button class="rm ${nb === rb.length ? 'full' : nb ? 'part' : ''}" data-act="room" data-id="${r.id}" style="${pos}"><b>${esc(r.name)}</b><small>${nb}/${rb.length}</small><span class="dots">${dots}</span></button>`;
     }).join('');
     return `<div class="fp"><div class="fp-h"><b>${esc(floorName(fl))}</b><span>${L.occ(busy, fb.length)}</span></div><div class="fp-b" style="aspect-ratio:${lay.w}/${lay.h}">${items}</div></div>`;
   }).join('');
-  return `<section class="scheme4"><h2>${L.schemeT}<span class="leg4"><span><i></i>${L.lFree}</span><span><i class="b"></i>${L.lBusy}</span><span><i class="a"></i>${L.lArr}</span><span><i class="d"></i>${L.lDebt}</span></span></h2>
+  return `<section class="scheme4"><h2>${L.schemeT}<span class="leg4"><span><i></i>${L.lFree}</span><span><i class="b"></i>${L.lBusy}</span><span><i class="a"></i>${L.lArr}</span><span><i class="d"></i>${L.lDebt}</span><span><i class="c"></i>${L.cn.need}</span></span></h2>
     <div class="days4"><button class="nav" data-day="${day - 7}" title="−7">‹</button>${days.map(n => `<button data-day="${n}" class="${n === day ? 'on' : ''}">${n === d ? L.today : wd(n)} <b>${new Date(n * 864e5).getUTCDate()}</b></button>`).join('')}<button class="nav" data-day="${day + 7}" title="+7">›</button>${days.includes(d) ? '' : `<button class="nav" data-day="${d}">${L.today}</button>`}<input type="date" class="day-pick" value="${iso(day)}"></div>
     <div class="fps">${floors}</div></section>`;
 }
@@ -133,6 +139,7 @@ function flatScheme(L) {
 function evText(e) {
   const ev = t().ev, f = ev[e.type];
   if (!f) return esc(e.type);
+  if (e.type === 'clean' || e.type === 'dirty') { const b = bedOf(e.bed); return f(b && !b.room.apt ? t().bedN(b.n) : ''); }
   return e.type === 'paid' ? f(money(e.amount, e.cur)) + (e.method && t()['pm_' + e.method] ? ` · ${t()['pm_' + e.method].toLowerCase()}` : '') : f(esc(roomOf(e.bed)));
 }
 
@@ -232,7 +239,7 @@ const SHEETS = {
       `<div class="sec">${L.gKarton(T.noKarton.length)}</div>` + list(T.noKarton.map(b => guestLi(b, shortPlace(b.bed), btn('open', b.id, L.karton, 'y'))));
   },
   rooms: L => {
-    const occ = nightOcc(todayN()), beds = allBeds();
+    const occ = nightOcc(todayN()), beds = hostelBeds();
     return head(L.rT, L.rS(occ.length, beds.length)) + `<ul class="list">${roomsOrdered().map(r => {
       const rb = beds.filter(b => b.room === r), free = rb.filter(b => !occ.some(x => x.bed === b.id)).length;
       return `<li><span class="ini">${esc(r.name)}</span><button class="who" data-act="room" data-id="${r.id}"><b>${roomSize(r)}</b><small>${esc(floorName(state.floors.find(f => f.id === r.floorId)))}</small></button><span class="tag ${free ? '' : 'red'}">${free ? L.freeN(free) : L.full}</span></li>`;
@@ -242,11 +249,12 @@ const SHEETS = {
     const r = state.rooms.find(x => x.id === id); if (!r) return '';
     const day = homeDay ?? todayN(), occ = nightOcc(day), rb = allBeds().filter(b => b.room === r);
     const busy = rb.filter(b => occ.some(x => x.bed === b.id)).length;
+    const dirty = day === todayN() ? dirtyMap() : new Map();
     const dayStr = fmtDate(fromDay(day));
     return head(L.room(esc(r.name)), `${esc(floorName(state.floors.find(f => f.id === r.floorId)))} · ${roomSize(r)} · ${L.occ(busy, rb.length)} · ${dayStr}`) +
       `<ul class="list">${rb.map(bed => {
         const b = occ.find(x => x.bed === bed.id);
-        if (!b) return `<li><span class="ini dashed">${bed.n}</span><span class="who"><b class="muted-b">${L.free}</b><small>${t().bedN(bed.n)}</small></span>${btn('book', bed.id, L.place, 'go')}</li>`;
+        if (!b) return `<li><span class="ini dashed">${bed.n}</span><span class="who"><b class="muted-b">${L.free}</b><small>${t().bedN(bed.n)}</small></span>${dirtyHas(dirty, bed.id) ? btn('cleaned', bed.id, L.cn.done, 'y') : ''}${btn('book', bed.id, L.place, 'go')}</li>`;
         const tag = b.status !== 'booked' && debtOf(b) > 0 ? `<span class="tag red">${L.debtW} ${money(debtOf(b), b.currency)}</span>` : toDay(b.from) === day ? `<span class="tag y">${L.arrW}</span>` : b.price ? `<span class="tag">${L.paidW}</span>` : '';
         return guestLi(b, [t().bedN(bed.n), L.until(fmtDate(b.to)), b.locker && `${L.lockerS} ${esc(b.locker)}`, b.towel && L.towelL.toLowerCase(), b.laundry && L.laundryL.toLowerCase()].filter(Boolean).join(' · '), tag);
       }).join('')}</ul><button class="more" data-view="grid">${L.navGrid} →</button>`;
@@ -278,7 +286,7 @@ function openSheet(k, arg) {
     (state.blacklist = state.blacklist || []).push({ id: crypto.randomUUID(), added: new Date().toISOString(), ...v });
     save(); render(); openSheet('nw');
   };
-  wireStaffForms();
+  wireStaffForms(); wireAptForm();
 }
 const closeSheet = () => { ov.classList.remove('open'); sheetState = null; pinCtx = null; };
 function refreshSheet() { if (sheetState && ov.classList.contains('open')) openSheet(sheetState.k, sheetState.arg); }
@@ -289,7 +297,7 @@ ov.addEventListener('click', e => {
   doAct(e);
 });
 $('#home-view').addEventListener('click', doAct);
-$('#reports-view').addEventListener('click', doAct);
+for (const id of ['#reports-view', '#clean-view', '#apt-view']) $(id).addEventListener('click', doAct);
 function doAct(e) {
   const a = e.target.closest('[data-act]'); if (!a) return;
   const id = a.dataset.id, b = state.bookings.find(x => x.id === id);
@@ -297,8 +305,11 @@ function doAct(e) {
     case 'open': closeSheet(); if (b) openDialog(b); return;
     case 'book': { closeSheet(); const day = homeDay ?? todayN(); openDialog(null, { bed: id, from: fromDay(day), to: fromDay(day + 1) }); return; }
     case 'room': openSheet('room', id); return;
-    case 'checkin': b.status = 'in'; logEvent('in', b); break;
-    case 'checkout': b.status = 'out'; logEvent('out', b); break;
+    // основной гость апартамента заселяется и выезжает вместе со своей компанией
+    case 'checkin':
+      if (dirtyHas(dirtyMap(), b.bed) && !confirm(t().cn.sure)) return;
+      for (const x of [b, ...matesOf(b).filter(m => m.status === 'booked')]) { x.status = 'in'; logEvent('in', x); } break;
+    case 'checkout': for (const x of [b, ...matesOf(b).filter(m => m.status === 'in')]) { x.status = 'out'; logEvent('out', x); } break;
     case 'payfull': if (SHEETS.paymethod) return openSheet('paymethod', id); { const add = debtOf(b); b.paid = (b.paid || 0) + add; logEvent('paid', b, { amount: add }); break; }
     case 'nwdel': state.blacklist = (state.blacklist || []).filter(x => x.id !== id); break;
     default: if (STAFF_ACTIONS[a.dataset.act]) STAFF_ACTIONS[a.dataset.act](id); return;
@@ -314,17 +325,22 @@ $('#search').addEventListener('keydown', e => {
   if (q.length >= 2) openSheet('search', q);
 });
 function showView(v) {
+  if (CLOUD && cloud.me?.role === 'cleaner') v = 'clean';
   if (v === 'reports' && !ownerOpen()) return needOwner(() => { closeSheet(); showView('reports'); });
-  const hash = { grid: '#raspored', reports: '#izvestaji', plan: PLAN_HASH }[v] || '';
+  const hash = { grid: '#raspored', reports: '#izvestaji', clean: '#ciscenje', apt: '#apartmani', plan: PLAN_HASH }[v] || '';
   $('#home-view').hidden = v !== 'home';
   $('#grid-view').hidden = v !== 'grid';
   $('#plan-view').hidden = v !== 'plan';
   $('#reports-view').hidden = v !== 'reports';
+  $('#clean-view').hidden = v !== 'clean';
+  $('#apt-view').hidden = v !== 'apt';
   document.querySelectorAll('.views [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname + location.search);
   if (v === 'grid') scrollToToday();
   if (v === 'plan') renderPlan();
   if (v === 'reports') renderReports();
+  if (v === 'clean') renderClean();
+  if (v === 'apt') renderApt();
 }
 window.addEventListener('hashchange', () => { if (location.hash === PLAN_HASH) showView('plan'); });
 document.addEventListener('click', e => {
@@ -336,4 +352,4 @@ $('#go-home').onclick = () => showView('home');
 $('#shift-chip').onclick = () => openSheet('shift');
 
 renderHome();
-showView(location.hash === '#raspored' ? 'grid' : location.hash === '#izvestaji' && ownerOpen() ? 'reports' : location.hash === PLAN_HASH ? 'plan' : 'home');
+showView(location.hash === '#raspored' ? 'grid' : location.hash === '#izvestaji' && ownerOpen() ? 'reports' : location.hash === PLAN_HASH ? 'plan' : { '#ciscenje': 'clean', '#apartmani': 'apt' }[location.hash] || 'home');

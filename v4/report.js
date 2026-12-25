@@ -28,38 +28,40 @@ function repTitle(m, d) {
 
 // туристический налог за ночи [a, z) — те же правила, что в taxOf
 function taxIn(b, a, z) {
-  if (b.taxExempt || !(b.price > 0)) return 0;
+  if (b.taxExempt || !taxable(b)) return 0;
   const age = ageAt(b.birthDate, b.from);
   if (age != null && age < 7) return 0;
   let s = 0;
   for (let n = Math.max(toDay(b.from), a); n < Math.min(toDay(b.to), z); n++) s += taxRate(n);
   return age != null && age < 15 ? s / 2 : s;
 }
-const occIn = (a, z) => state.bookings.reduce((s, b) => s + nightsIn(b, a, z), 0);
+// загрузка хостела — без апартаментов; у них своя: занятые ночи считаются по основному гостю
+const occIn = (a, z) => state.bookings.reduce((s, b) => { const n = nightsIn(b, a, z); return n && !aptOf(b.bed) ? s + n : s; }, 0);
 
 // Всё считается по сегодняшний день включительно: будущие брони в отчёт не попадают.
 function periodReport(m, d) {
-  const [a, full] = repRange(m, d), z = Math.max(a, Math.min(full, todayN() + 1)), beds = allBeds().length;
+  const [a, full] = repRange(m, d), z = Math.max(a, Math.min(full, todayN() + 1)), beds = hostelBeds().length, apts = aptsOf().length;
   const rows = new Map(channels().map(c => [c.id, { c, stays: 0, nights: 0, rev: [], com: [] }]));
   const tax = { sum: 0, nights: 0, guests: 0, child: 0, free: 0 };
-  let occ = 0, guests = 0;
+  let occ = 0, guests = 0, nights = 0, aptOcc = 0;
   for (const b of state.bookings) {
     const n = nightsIn(b, a, z); if (!n) continue;
     const c = channelOf(b);
     if (!rows.has(c.id)) rows.set(c.id, { c, stays: 0, nights: 0, rev: [], com: [] });
     const r = rows.get(c.id), cur = b.currency || 'RSD', rev = (b.price || 0) * n;
     r.stays++; r.nights += n; r.rev.push([rev, cur]); r.com.push([Math.round(rev * (c.pct || 0) / 100), cur]);
-    occ += n; guests++;
+    nights += n; guests++;
+    if (!aptOf(b.bed)) occ += n; else if (!isMate(b)) aptOcc += n;
     const tx = taxIn(b, a, z), age = ageAt(b.birthDate, b.from);
     if (tx > 0) { tax.sum += tx; tax.nights += n; tax.guests++; if (age != null && age < 15) tax.child++; }
-    else if (b.price > 0) tax.free++;
+    else if (taxable(b)) tax.free++;
   }
   tax.sum = Math.round(tax.sum);
   const isIn = n => n >= a && n < z;
   const pays = (state.log || []).filter(e => e.type === 'paid' && e.amount && isIn(localDay(e.at)));
   const debt = state.bookings.filter(b => b.status !== 'booked' && debtOf(b) > 0 && toDay(b.from) < z && toDay(b.to) >= a);
   const list = [...rows.values()].filter(r => r.stays), cap = beds * (z - a);
-  return { a, z, full, cap, occ, pct: cap ? Math.round(occ * 100 / cap) : 0, guests, rows: list, tax, pays, debt,
+  return { a, z, full, cap, occ, pct: cap ? Math.round(occ * 100 / cap) : 0, guests, nights, apts, aptOcc, aptPct: apts && z > a ? Math.round(aptOcc * 100 / (apts * (z - a))) : 0, rows: list, tax, pays, debt,
     paid: pays.map(e => [e.amount, e.cur]),
     split: [...REP_PAY, ''].map(k => [k, pays.filter(e => (REP_PAY.includes(e.method) ? e.method : '') === k).map(e => [e.amount, e.cur])]).filter(x => x[1].length),
     arr: state.bookings.filter(b => b.status !== 'booked' && isIn(toDay(b.from))).length,
@@ -73,13 +75,13 @@ const netOf = (rev, com) => mList([...rev, ...com.map(([n, c]) => [-n, c])]);
 function channelTable(L, R, cls) {
   return `<table class="${cls}"><tr><th>${L.thCh}</th><th>${L.thStays}</th><th>${L.thNights}</th><th>${L.thRev}</th><th>${L.thPct}</th><th>${L.thCom}</th><th>${L.thNet}</th></tr>` +
     R.rows.map(r => `<tr><td>${esc(channelName(r.c))}</td><td>${r.stays}</td><td>${r.nights}</td><td>${esc(mList(r.rev))}</td><td>${r.c.pct || 0}</td><td>${esc(mList(r.com))}</td><td>${esc(netOf(r.rev, r.com))}</td></tr>`).join('') +
-    `<tr class="tot"><td>${L.thAll}</td><td>${R.guests}</td><td>${R.occ}</td><td>${esc(mList(R.rev))}</td><td></td><td>${esc(mList(R.com))}</td><td>${esc(netOf(R.rev, R.com))}</td></tr></table>`;
+    `<tr class="tot"><td>${L.thAll}</td><td>${R.guests}</td><td>${R.nights}</td><td>${esc(mList(R.rev))}</td><td></td><td>${esc(mList(R.com))}</td><td>${esc(netOf(R.rev, R.com))}</td></tr></table>`;
 }
 const taxRows = (L, T) => [[L.taxGuests, T.guests + (T.child ? ` (${L.taxChildN(T.child)})` : '')], [L.taxNights, T.nights], [L.taxFreeN, T.free], [L.taxSum, money(T.sum)]];
 
 // столбики загрузки: по дням для недели и месяца, по месяцам для года; нажатие открывает этот день или месяц
 function repBars(L, R) {
-  const beds = allBeds().length, year = rep.m === 'year', out = [];
+  const beds = hostelBeds().length, year = rep.m === 'year', out = [];
   for (let n = R.a, i = 0; n < R.full; i++) {
     const next = year ? repRange('month', n)[1] : n + 1, z = Math.min(next, R.z), on = n < R.z;
     const pct = on && beds ? Math.round(occIn(n, z) * 100 / (beds * (z - n))) : 0;
@@ -105,7 +107,7 @@ function renderReports() {
       <input type="date" class="day-pick" value="${fromDay(rep.d)}" max="${fromDay(d0)}" aria-label="${S.pick}"></div>
     <div class="rp-nums">
       <div class="rp-money"><small>${S.paid}</small><b>${esc(mList(R.paid))}</b>${R.split.map(([k, v]) => `<span>${k ? L['pm_' + k] : S.noMethod}: ${esc(mList(v))}</span>`).join('')}</div>
-      <div><small>${L.repOccL}</small><b>${R.pct}%</b><span>${L.repOcc(R.occ, R.cap)}</span></div>
+      <div><small>${L.repOccL}</small><b>${R.pct}%</b><span>${L.repOcc(R.occ, R.cap)}</span>${R.apts ? `<span>${L.aptT}: ${R.aptPct}%</span>` : ''}</div>
       <div><small>${S.moves}</small><b>${R.arr} / ${R.dep}</b></div>
       <div class="${R.debt.length ? 'r' : ''}"><small>${S.debt}</small><b>${esc(mList(R.debt.map(b => [debtOf(b), b.currency])))}</b>${R.debt.length ? `<span>${S.debtN(R.debt.length)}</span>` : ''}</div>
     </div>
@@ -123,7 +125,7 @@ function renderReports() {
 function printReport() {
   const L = t(), S = L.rp, R = periodReport(rep.m, rep.d), title = `${S.t} — ${repTitle(rep.m, rep.d)}`;
   const rows = [[L.hostelTitle, state.hostel?.name || ''], [S.paid, mList(R.paid)], ...R.split.map(([k, v]) => [`— ${k ? L['pm_' + k] : S.noMethod}`, mList(v)]),
-    [L.repOccL, `${R.pct}% (${L.repOcc(R.occ, R.cap)})`], [S.moves, `${R.arr} / ${R.dep}`], [S.debt, mList(R.debt.map(b => [debtOf(b), b.currency]))]];
+    [L.repOccL, `${R.pct}% (${L.repOcc(R.occ, R.cap)})`], ...(R.apts ? [[L.aptT, `${R.aptPct}%`]] : []), [S.moves, `${R.arr} / ${R.dep}`], [S.debt, mList(R.debt.map(b => [debtOf(b), b.currency]))]];
   const big = rep.m === 'month' || rep.m === 'year';
   printLines(title, rows, big && R.guests ? `<h2>${esc(L.repByCh)}</h2>${channelTable(L, R, 'ev')}<h2>${esc(L.repTax)}</h2><table>${taxRows(L, R.tax).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table><p>${esc(S.note)}</p>` : '');
 }

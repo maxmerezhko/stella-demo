@@ -209,7 +209,8 @@ if (CLOUD) (() => {
       if (user.role === 'owner' && !base.has('c:rooms')) flush();   // первый запуск: отправляем план этажей по умолчанию
       setTimeout(poll, 4000);
     } else { if (inflight) inflight.busy = false; flush(); }
-    document.documentElement.classList.add('ready'); applyStatic(); render();
+    document.documentElement.classList.add('ready'); document.documentElement.classList.toggle('cleaner', user.role === 'cleaner'); applyStatic(); render();
+    if (user.role === 'cleaner') return showView('clean');
     if (cardWasOpen) { cardWasOpen = false; return dlg.showModal(); }   // набранное в карточке осталось в полях
     if (recovery) openSheet('reccode', recovery); else if (!currentShift() && user.role !== 'owner') openSheet('shift');
   }
@@ -221,9 +222,10 @@ if (CLOUD) (() => {
   const mineRow = L => `<div class="btn-row"><button class="more" data-act="mypass">${L.cl.pass}</button><button class="more" data-act="logout">${L.cl.out}</button></div>`;
   Object.assign(SHEETS, {
     shift: L => {
+      if (cloud.me.role === 'cleaner') return head(esc(cloud.me.name), L.cn.role) + mineRow(L);
       if (currentShift()) return demoShift(L) + mineRow(L);
       const open = (state.shifts || []).find(s => !s.end), due = scheduledNow()?.staffId;
-      return head(esc(cloud.me.name), cloud.me.role === 'owner' ? L.roleOwner : L.roleAdmin) +
+      return head(esc(cloud.me.name), roleName(L, cloud.me)) +
         (open ? `<p class="note">${L.cl.otherShift(esc(staffName(open.staffId)), dayClock(open.start))}</p>` : '') +
         (due && due !== cloud.me.id ? `<p class="note">${L.cl.due(esc(staffName(due)))}</p>` : '') +
         `<div class="btn-row"><button class="more go" data-act="startmine">${L.cl.start}</button>${cloud.me.role === 'owner' ? `<button class="more" data-act="settings">${L.settings}</button>` : `<button class="more" data-act="roster">${L.rosBtn}</button>`}</div>` + mineRow(L);

@@ -521,3 +521,31 @@ Object.assign(STR.ru, { rMale: 'мужская', rFemale: 'женская', rMix
 Object.assign(STR.en, { rMale: 'male', rFemale: 'female', rMixed: 'Dorm, mixed', rMaleT: 'Dorm, male', rFemaleT: 'Dorm, female',
   lockerL: 'Locker number', lockerS: 'locker', towelL: 'Towel', laundryL: 'Laundry', pm_fx: 'Foreign cash', stFx: 'foreign cash — should be in the till',
   roomMates: s => `Also in the room: ${s}`, pricePer: 'price is per guest', sexWarn: (r, k) => `Room ${r} is ${k}.` });
+
+// Уборка (clean.js) и апартаменты (apt.js)
+Object.assign(STR.sr, { navClean: 'Čišćenje', navApt: 'Apartmani', aptT: 'Apartmani', guestN: n => `gost ${n}`,
+  aptNoMain: 'Prvo upišite glavnog gosta apartmana za te datume.', aptMates: 'Ostali gosti ne mogu da pređu u taj smeštaj za te datume. Prvo izmenite njihove boravke.', aptDelMates: 'Prvo obrišite ostale goste iz ovog apartmana.',
+  aptMateHint: n => `Glavni gost: ${n}. Smeštaj plaća on, ovde je samo boravišna taksa.`, aptPriceHint: 'cena je za ceo apartman',
+  cn: { t: 'Čišćenje', role: 'Čišćenje', need: 'treba očistiti', sum: 'soba za čišćenje', left: n => `Za čišćenje: ${P(n, 'room')}`, none: 'Sve je očišćeno.', since: s => `od ${s}`, soon: 'gost dolazi danas', whole: 'cela soba',
+    done: 'Očišćeno', doneAll: 'Sve očišćeno', mark: 'Treba očistiti', wait: 'Odlaze danas, još nisu odjavljeni', today: 'Očišćeno danas', undo: 'Vrati', warn: 'Krevet još nije očišćen.', sure: 'Krevet još nije označen kao očišćen. Ipak prijaviti gosta?' },
+  ap: { one: 'Apartman', add: '+ Apartman', edit: 'Izmeni', none: 'Još nema apartmana. Dodaje ih vlasnik.', upTo: n => `do ${P(n, 'guest')}`, night: 'po noći', busy: d => `Zauzeto do ${d}`, arr: d => `Dolazi danas, do ${d}`, left: d => `Gost je otišao, ali je upisan do ${d}`, mate: '+ Gost', next: 'Sledeće',
+    formS: 'izdaje se ceo, jednoj grupi gostiju', addr: 'Adresa za beli karton, ako nije u hostelu', max: 'Najviše gostiju', price: 'Cena po noći', used: (n, a, b) => `Tu je upisan gost ${n} (${a} → ${b}).`, delQ: n => `Obrisati „${n}“?` } });
+Object.assign(STR.ru, { navClean: 'Уборка', navApt: 'Апартаменты', aptT: 'Апартаменты', guestN: n => `гость ${n}`,
+  aptNoMain: 'Сначала запишите основного гостя апартаментов на эти даты.', aptMates: 'Остальные гости не могут переехать туда на эти даты. Сначала измените их проживание.', aptDelMates: 'Сначала удалите остальных гостей из этих апартаментов.',
+  aptMateHint: n => `Основной гость: ${n}. Проживание платит он, здесь только туристический налог.`, aptPriceHint: 'цена за апартаменты целиком',
+  cn: { t: 'Уборка', role: 'Уборка', need: 'нужна уборка', sum: 'комнат убрать', left: n => `Нужно убрать: ${P(n, 'room')}`, none: 'Всё убрано.', since: s => `с ${s}`, soon: 'сегодня заезд', whole: 'вся комната',
+    done: 'Убрано', doneAll: 'Всё убрано', mark: 'Нужна уборка', wait: 'Выезжают сегодня, ещё не выселены', today: 'Убрано сегодня', undo: 'Вернуть', warn: 'Кровать ещё не убрана.', sure: 'Кровать не отмечена как убранная. Всё равно заселить?' },
+  ap: { one: 'Апартаменты', add: '+ Апартаменты', edit: 'Изменить', none: 'Апартаментов пока нет. Их добавляет владелец.', upTo: n => `до ${n} ${n === 1 ? 'гостя' : 'гостей'}`, night: 'за ночь', busy: d => `Занято до ${d}`, arr: d => `Заезд сегодня, до ${d}`, left: d => `Гость уехал, но записан до ${d}`, mate: '+ Гость', next: 'Дальше',
+    formS: 'сдаются целиком, одной компании', addr: 'Адрес для белого картона, если не в хостеле', max: 'Гостей, максимум', price: 'Цена за ночь', used: (n, a, b) => `Там записан гость ${n} (${a} → ${b}).`, delQ: n => `Удалить «${n}»?` } });
+Object.assign(STR.en, { navClean: 'Cleaning', navApt: 'Apartments', aptT: 'Apartments', guestN: n => `guest ${n}`,
+  aptNoMain: 'First add the main guest of the apartment for these dates.', aptMates: 'The other guests cannot move there for these dates. Change their stays first.', aptDelMates: 'First delete the other guests of this apartment.',
+  aptMateHint: n => `Main guest: ${n}. They pay for the stay, only the tourist tax is here.`, aptPriceHint: 'price is for the whole apartment',
+  cn: { t: 'Cleaning', role: 'Cleaning', need: 'needs cleaning', sum: 'rooms to clean', left: n => `To clean: ${P(n, 'room')}`, none: 'Everything is clean.', since: s => `since ${s}`, soon: 'arrival today', whole: 'whole room',
+    done: 'Cleaned', doneAll: 'All cleaned', mark: 'Needs cleaning', wait: 'Leaving today, not checked out yet', today: 'Cleaned today', undo: 'Undo', warn: 'The bed has not been cleaned yet.', sure: 'The bed is not marked as cleaned. Check the guest in anyway?' },
+  ap: { one: 'Apartment', add: '+ Apartment', edit: 'Edit', none: 'No apartments yet. The owner adds them.', upTo: n => `up to ${P(n, 'guest')}`, night: 'per night', busy: d => `Taken until ${d}`, arr: d => `Arriving today, until ${d}`, left: d => `The guest left but is booked until ${d}`, mate: '+ Guest', next: 'Next',
+    formS: 'rented as a whole, to one group', addr: 'Address for the white karton, if not in the hostel', max: 'Guests, at most', price: 'Price per night', used: (n, a, b) => `${n} is booked there (${a} → ${b}).`, delQ: n => `Delete “${n}”?` } });
+const BR = s => (s ? ', ' + s : '');
+Object.assign(STR.sr.ev, { clean: s => 'očišćeno' + BR(s), dirty: s => 'treba očistiti' + BR(s) });
+Object.assign(STR.ru.ev, { clean: s => 'убрано' + BR(s), dirty: s => 'нужна уборка' + BR(s) });
+Object.assign(STR.en.ev, { clean: s => 'cleaned' + BR(s), dirty: s => 'needs cleaning' + BR(s) });
+Object.assign(STR.sr, { changeEnd: 'Promeni datum odlaska' }); Object.assign(STR.ru, { changeEnd: 'Изменить дату выезда' }); Object.assign(STR.en, { changeEnd: 'Change the leaving date' });

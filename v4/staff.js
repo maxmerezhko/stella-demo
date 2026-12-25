@@ -13,6 +13,7 @@ const staffName = id => (staffById(id) || (state.staffArchive || []).find(s => s
 const currentShift = () => (state.shifts || []).find(s => !s.end && (!CLOUD || s.staffId === cloud.me?.id)) || null;   // с сервером — только своя
 const onShift = () => staffById(currentShift()?.staffId) || null;
 const ownerOpen = () => CLOUD ? cloud.me?.role === 'owner' : onShift()?.role === 'owner' || sessionStorage.getItem('hostel.owner') === '1';
+const roleName = (L, s) => s.role === 'owner' ? L.roleOwner : s.role === 'cleaner' ? L.cn.role : L.roleAdmin;
 const owners = () => staffList().filter(s => s.role === 'owner');
 const genRecovery = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('').replace(/(.{3})(?=.)/g, '$1-');
 const clock = iso => new Date(iso).toTimeString().slice(0, 5);
@@ -53,6 +54,7 @@ function shiftTile(L) {
     <div class="num light">${esc(s.money).replace(/ (RSD|EUR|USD)/g, '<small>$1</small>')}</div><div class="sub">${L.stIn.toLowerCase()} ${s.in} · ${L.stOut.toLowerCase()} ${s.out} · ${L.stNew.toLowerCase()} ${s.new}</div></button>`;
 }
 function shiftChip(L) {
+  if (CLOUD && cloud.me?.role === 'cleaner') return esc(cloud.me.name);
   const sh = currentShift(), who = onShift();
   return sh && who ? `<span class="dot on"></span>${esc(who.name)} · ${L.since(clock(sh.start))}` : `<span class="dot"></span>${CLOUD && cloud.me ? esc(cloud.me.name) + ' · ' : ''}${L.shiftNone}`;
 }
@@ -69,7 +71,7 @@ const STAFF_SHEETS = {
     const sh = currentShift(), who = onShift();
     const due = scheduledNow()?.staffId;
     if (!sh || !who) return head(L.whoWorks, L.pickName) + `<div class="staff-pick">${[...staffList()].sort((a, b) => (b.id === due) - (a.id === due)).map(s =>
-        `<button data-act="startas" data-id="${s.id}" class="${s.id === due ? 'due' : ''}"><b>${esc(s.name)}</b><small>${s.id === due ? L.rosDue + ' · ' : ''}${s.role === 'owner' ? L.roleOwner : L.roleAdmin}${s.pin ? '' : ' · ' + L.pinNone}</small></button>`).join('')}</div>
+        `<button data-act="startas" data-id="${s.id}" class="${s.id === due ? 'due' : ''}"><b>${esc(s.name)}</b><small>${s.id === due ? L.rosDue + ' · ' : ''}${roleName(L, s)}${s.pin ? '' : ' · ' + L.pinNone}</small></button>`).join('')}</div>
       <button class="linklike" data-act="forgot">${L.forgot}</button>`;
     const ev = shiftEvents(sh);
     return head(`${L.shift}: ${esc(who.name)}`, `${L.since(dayClock(sh.start))} · ${durationOf(sh.start)}`) + statBlock(L, statsOf(ev)) +
@@ -102,15 +104,15 @@ const STAFF_SHEETS = {
     <button data-act="showrec">${L.recBtn}</button><button data-act="locksettings">${L.lockSet}</button></div><p class="note">${L.aNote}</p>`,
   staff: L => head(L.staffT, L.staffS) + `<ul class="list">${staffList().map(s => {
       const sh = (state.shifts || []).filter(x => x.staffId === s.id), st = statsOf((state.log || []).filter(e => e.by === s.id));
-      return `<li><span class="ini">${ini(s.name)}</span><button class="who" data-act="staffone" data-id="${s.id}"><b>${esc(s.name)}</b><small>${s.role === 'owner' ? L.roleOwner : L.roleAdmin} · ${L.shiftsN(sh.length)} · ${esc(st.money)}${s.pin ? '' : ' · ' + L.pinNone}</small></button></li>`;
+      return `<li><span class="ini">${ini(s.name)}</span><button class="who" data-act="staffone" data-id="${s.id}"><b>${esc(s.name)}</b><small>${roleName(L, s)} · ${L.shiftsN(sh.length)} · ${esc(st.money)}${s.pin ? '' : ' · ' + L.pinNone}</small></button></li>`;
     }).join('')}</ul>
-    <form class="one-line" id="staff-form"><input name="name" placeholder="${L.staffName}" required autocomplete="off"><select name="role"><option value="admin">${L.roleAdmin}</option><option value="owner">${L.roleOwner}</option></select><button class="tag go">${L.addStaff}</button></form>
+    <form class="one-line" id="staff-form"><input name="name" placeholder="${L.staffName}" required autocomplete="off"><select name="role"><option value="admin">${L.roleAdmin}</option><option value="owner">${L.roleOwner}</option>${CLOUD ? `<option value="cleaner">${L.cn.role}</option>` : ''}</select><button class="tag go">${L.addStaff}</button></form>
     <p class="note">${L.staffNote}</p>`,
   staffone: (L, id) => {
     const s = staffById(id); if (!s) return '';
     const shifts = (state.shifts || []).filter(x => x.staffId === id).slice().reverse();
     const ev = (state.log || []).filter(e => e.by === id);
-    return head(esc(s.name), `${s.role === 'owner' ? L.roleOwner : L.roleAdmin} · ${L.shiftsN(shifts.length)}${s.pin ? '' : ' · ' + L.pinNone}`) + statBlock(L, statsOf(ev)) +
+    return head(esc(s.name), `${roleName(L, s)} · ${L.shiftsN(shifts.length)}${s.pin ? '' : ' · ' + L.pinNone}`) + statBlock(L, statsOf(ev)) +
       `<div class="sec">${L.shiftsT}</div>` + (shifts.length ? `<ul class="list">${shifts.slice(0, 30).map(sh => { const st = statsOf(shiftEvents(sh));
         return `<li><button class="who" data-act="shiftview" data-id="${sh.id}"><b>${dayClock(sh.start)} → ${sh.end ? clock(sh.end) : L.openNow}</b><small>${durationOf(sh.start, sh.end)} · ${esc(st.money)} · ${L.stIn.toLowerCase()} ${st.in} · ${L.stOut.toLowerCase()} ${st.out}</small></button></li>`; }).join('')}</ul>` : `<p class="empty">${L.nothing}</p>`) +
       `<div class="sec">${L.hT}</div>` + (ev.length ? `<ul class="list">${ev.slice(-30).reverse().map(evLi).join('')}</ul>` : `<p class="empty">${L.nothing}</p>`) +
@@ -168,7 +170,7 @@ STAFF_SHEETS.roster = L => {
   const days = Array.from({ length: 7 }, (_, i) => rosWeek + i), edit = ownerOpen();
   const fmt = (n, o) => new Intl.DateTimeFormat(LOCALE[lang], { timeZone: 'UTC', ...o }).format(new Date(n * 864e5)).replace(/\.$/, '');
   const cell = (n, i) => { const id = rosterAt(n, i);
-    return edit ? `<select data-ros="${fromDay(n)}|${i}"><option value="">—</option>${staffList().map(s => `<option value="${s.id}"${s.id === id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`
+    return edit ? `<select data-ros="${fromDay(n)}|${i}"><option value="">—</option>${staffList().filter(s => s.role !== 'cleaner').map(s => `<option value="${s.id}"${s.id === id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`
       : `<span class="${id && id === onShift()?.id ? 'me' : ''}">${esc(staffName(id)) || '—'}</span>`; };
   const now = scheduledNow();
   return head(L.rosT, `${fmt(days[0], { day: 'numeric', month: 'numeric' })} – ${fmt(days[6], { day: 'numeric', month: 'numeric', year: 'numeric' })}`) +

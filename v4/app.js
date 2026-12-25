@@ -111,19 +111,44 @@ function setRoomType(r, type) {
   delete r.private; delete r.sex;
   if (type === 'private') { r.private = true; if (!was) r.beds = 2; } else { if (type !== 'dorm') r.sex = type; if (was) r.beds = Math.max(r.beds, 4); }
 }
-const bedsOf = (s = state) => roomsOrdered(s).flatMap(r => {
-  const floor = s.floors.find(f => f.id === r.floorId);
+// Апартаменты лежат в state.rooms с пометкой apt, вне этажей: { id, floorId: 'apt', apt: true, name, beds: гостей, address, price, currency }.
+// Сдаются целиком: место 1 — основной гость (даты и цена), места 2+ — остальные гости (свои eTurista, картон и налог, цена 0).
+const APT_FLOOR = { id: 'apt', apt: true, get name() { return t().aptT; } };
+const aptsOf = (s = state) => s.rooms.filter(r => r.apt);
+const slotOf = bedId => +bedId.slice(bedId.lastIndexOf('-') + 1);
+const aptOf = bedId => state.rooms.find(r => r.apt && bedId?.startsWith(r.id + '-')) || null;
+const isMate = b => !!b.bed && slotOf(b.bed) > 1 && !!aptOf(b.bed);
+const taxable = b => b.price > 0 || isMate(b);
+const matesOf = m => { const r = aptOf(m.bed); return !r || slotOf(m.bed) > 1 ? [] : state.bookings.filter(b => b.id !== m.id && b.bed.startsWith(r.id + '-') && b.from < m.to && m.from < b.to); };
+const bedsOf = (s = state) => [...roomsOrdered(s), ...aptsOf(s)].flatMap(r => {
+  const floor = r.apt ? APT_FLOOR : s.floors.find(f => f.id === r.floorId);
   return Array.from({ length: r.beds }, (_, i) => ({
     id: `${r.id}-${i + 1}`, room: r, floor, n: i + 1,
-    label: oneUnit(r) ? roomLabel(r) : `${r.name} · ${t().bedN(i + 1)}`,
+    label: r.apt ? r.name + (i ? ` · ${t().guestN(i + 1)}` : '') : oneUnit(r) ? roomLabel(r) : `${r.name} · ${t().bedN(i + 1)}`,
   }));
 });
 const allBeds = () => bedsOf(state);
+const hostelBeds = () => allBeds().filter(b => !b.room.apt);   // занятость хостела считается без апартаментов
+
+// Уборка: что надо убрать, видно из журнала — выезд ставит пометку, «убрано» снимает. Ключ — кровать или вся комната.
+function dirtyMap() {
+  const m = new Map(), rooms = new Set(state.rooms.map(r => r.id)), beds = new Set(allBeds().map(b => b.id));
+  for (const e of state.log || []) {
+    if (!e.bed) continue;
+    if (e.type === 'out' || e.type === 'dirty') m.set(e.bed, { at: e.at, id: e.id });
+    else if (e.type === 'clean' || ((e.type === 'in' || e.type === 'booked') && e.id && m.get(e.bed)?.id === e.id)) m.delete(e.bed);   // выезд отменили — пометка уходит
+  }
+  for (const k of m.keys()) if (!rooms.has(k) && !beds.has(k)) m.delete(k);
+  return m;
+}
+// апартамент убирают целиком, поэтому пометка на любом его месте — это пометка на весь
+const dirtyHas = (m, bedId) => { const r = aptOf(bedId), id = bedId.slice(0, bedId.lastIndexOf('-')); return m.has(bedId) || m.has(id) || !!r && [...m.keys()].some(k => k.startsWith(r.id + '-')); };
 
 // Как в карточке на эскизе («6/10/8»): этаж, комната и на сколько мест она рассчитана.
 const placeText = bedId => {
   const b = allBeds().find(x => x.id === bedId);
   if (!b) return '';
+  if (b.room.apt) return [t().aptT, b.label, b.room.address].filter(Boolean).join(' · ');
   return oneUnit(b.room)
     ? t().placePriv(floorName(b.floor), b.room.name)
     : t().placeDorm(floorName(b.floor), b.room.name, roomSize(b.room), b.n);
@@ -141,7 +166,7 @@ function ageAt(birth, ds) {
   return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
 }
 function taxOf(b) {
-  if (b.taxExempt || !(b.price > 0) || !b.from || !b.to) return 0;
+  if (b.taxExempt || !taxable(b) || !b.from || !b.to) return 0;
   const age = ageAt(b.birthDate, b.from);
   if (age != null && age < 7) return 0;
   let s = 0;
@@ -150,12 +175,30 @@ function taxOf(b) {
 }
 const taxInTotal = b => (b.currency || 'RSD') === 'RSD';
 const totalOf = b => (b.price || 0) * nightsOf(b) + (taxInTotal(b) ? taxOf(b) : 0);
-const isUnpaid = b => b.price > 0 && (b.paid || 0) < totalOf(b);
+const isUnpaid = b => taxable(b) && (b.paid || 0) < totalOf(b);
 const occupiesNight = (b, day) => toDay(b.from) <= day && day < toDay(b.to);
 
 function conflict(bed, from, to, exceptId) {
   const f = toDay(from), e = toDay(to);
   return state.bookings.find(b => b.id !== exceptId && b.bed === bed && toDay(b.from) < e && f < toDay(b.to));
+}
+// Апартамент сдаётся одной компании: остальные гости живут не дольше основного. Меняются его даты или апартамент — они едут с ним.
+function aptProblem(data, old) {
+  const r = aptOf(data.bed);
+  if (r && slotOf(data.bed) > 1) return state.bookings.some(m => m.id !== old?.id && m.bed === `${r.id}-1` && m.from <= data.from && data.to <= m.to) ? '' : t().aptNoMain;
+  const mates = old ? matesOf(old) : [];
+  if (!mates.length) return '';
+  if (!r || mates.some(x => slotOf(x.bed) > r.beds)) return t().aptMates;
+  const ids = new Set(mates.map(x => x.id));
+  return mates.some(x => state.bookings.some(o => !ids.has(o.id) && o.bed === `${r.id}-${slotOf(x.bed)}` && o.from < data.to && data.from < o.to)) ? t().aptMates : '';
+}
+function moveMates(mates, old, now) {
+  const r = aptOf(now.bed);
+  for (const x of mates) {
+    x.bed = `${r.id}-${slotOf(x.bed)}`;
+    x.from = x.from === old.from || x.from < now.from || x.from >= now.to ? now.from : x.from;
+    x.to = x.to === old.to || x.to > now.to || x.to <= x.from ? now.to : x.to;
+  }
 }
 
 // ---------- отрисовка сетки
@@ -167,7 +210,7 @@ function render() {
   const count = new Date(Date.UTC(view.y, view.m + 1, 0)).getUTCDate();
   const today = toDay(todayStr());
   const days = Array.from({ length: count }, (_, i) => first + i);
-  const beds = allBeds();
+  const beds = hostelBeds(), hostelIds = new Set(beds.map(b => b.id)), dirty = dirtyMap();
   const dayW = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--day-w'));
 
   $('#month-title').textContent = monthTitle(view.y, view.m);
@@ -224,13 +267,16 @@ function render() {
   function bedRow(bed, label) {
     const row = el('div', 'row bed-row' + (bed.room.private ? ' private' : ''));
     row.dataset.bed = bed.id;
-    row.append(el('div', 'label', label));
+    const lab = el('div', 'label', label);
+    if (dirtyHas(dirty, bed.id)) { lab.classList.add('to-clean'); lab.title = t().cn.need; }
+    row.append(lab);
     const wrap = dayCells(row);
     for (const b of state.bookings.filter(b => b.bed === bed.id)) {
       const s = toDay(b.from) - first, e = toDay(b.to) - first; // e — день выезда (эта ночь свободна)
       if (e <= 0 || s >= count) continue;
       const cs = Math.max(s, 0), ce = Math.min(e, count);
-      const bar = el('div', `bar ${b.status}`, b.name);
+      const mates = bed.room.apt ? matesOf(b).length : 0;
+      const bar = el('div', `bar ${b.status}`, b.name + (mates ? ` +${mates}` : ''));
       if (isUnpaid(b)) bar.classList.add('unpaid');
       const ch = channelOf(b);
       if (ch.short) bar.prepend(el('span', 'src', ch.short));
@@ -245,16 +291,23 @@ function render() {
     return row;
   }
 
+  const apts = allBeds().filter(b => b.room.apt && b.n === 1);
+  if (apts.length) {
+    grid.append(freeRow('floor-row', t().aptT, new Set(apts.map(b => b.id))));
+    for (const a of apts) grid.append(bedRow(a, a.room.name));
+  }
+
   const foot = el('div', 'row foot');
   foot.append(el('div', 'label', t().occupied));
   dayCells(foot, (c, d) => {
-    const n = state.bookings.filter(b => occupiesNight(b, d)).length;
+    const n = state.bookings.filter(b => hostelIds.has(b.bed) && occupiesNight(b, d)).length;
     c.textContent = n;
     c.title = t().occupiedOf(n, beds.length);
   });
   grid.append(foot);
   if (typeof renderHome === 'function') renderHome();
   if (typeof renderReports === 'function') renderReports();
+  if (typeof renderClean === 'function') { renderClean(); renderApt(); }
   renderBackupBar();
 }
 
@@ -307,7 +360,7 @@ function paintSel() {
 const dlg = $('#booking-dialog'), form = $('#booking-form');
 
 function fillBedSelect(sel) {
-  sel.replaceChildren(...state.floors.map(f => {
+  sel.replaceChildren(...(aptsOf().length ? [...state.floors, APT_FLOOR] : state.floors).map(f => {
     const g = document.createElement('optgroup');
     g.label = floorName(f);
     allBeds().filter(b => b.floor === f).forEach(b => { const o = el('option', null, b.label); o.value = b.id; g.append(o); });
@@ -323,6 +376,8 @@ const TEXT_FIELDS = ['lastName', 'firstName', 'sex', 'birthDate', 'birthPlace', 
 const NUM_FIELDS = ['price', 'paid'];
 const BOOL_FIELDS = ['taxExempt', 'laundry', 'towel'];
 
+const aptPrice = bedId => { const r = aptOf(bedId); return r && slotOf(bedId) === 1 && r.price ? { price: r.price, currency: r.currency || 'EUR' } : {}; };
+
 function openDialog(booking, preset = {}) {
   editingId = booking ? booking.id : null;
   fillBedSelect(form.elements.bed);
@@ -332,7 +387,7 @@ function openDialog(booking, preset = {}) {
     bed: preset.bed || allBeds()[0].id,
     from: preset.from || td, to: preset.to || fromDay(toDay(td) + 1),
     status: preset.from && toDay(preset.from) <= toDay(td) ? 'in' : 'booked',
-    currency: 'RSD', docType: 'Пасош', entryDate: preset.from || td, source: 'direct',
+    currency: 'RSD', docType: 'Пасош', entryDate: preset.from || td, source: 'direct', ...aptPrice(preset.bed),
   };
   v.source ||= 'direct';
   // Записи первой версии: одно поле «ФИО», «Гражданство» и «Номер паспорта» назывались иначе.
@@ -362,12 +417,16 @@ function saveBooking() {
   if (!data.from || !data.to || toDay(data.to) <= toDay(data.from)) return showError(t().errDates), null;
   const c = conflict(data.bed, data.from, data.to, editingId);
   if (c) return showError(t().errBusy(c.name, fmtDate(c.from), fmtDate(c.to))), null;
-  let b;
-  if (editingId) {
-    b = state.bookings.find(x => x.id === editingId);
-    const was = { status: b.status, paid: b.paid || 0 };
+  let b = editingId ? state.bookings.find(x => x.id === editingId) : null;
+  const apt = aptProblem(data, b);
+  if (apt) return showError(apt), null;
+  if (b) {
+    const was = { status: b.status, paid: b.paid || 0, bed: b.bed, from: b.from, to: b.to }, mates = matesOf(b);
     delete b.country; delete b.passport; // старые названия полей
     Object.assign(b, data);
+    if (mates.length) moveMates(mates, was, b);
+    // переселили живущего гостя — старую кровать надо убрать
+    if (was.status === 'in' && was.bed !== b.bed) logEvent('dirty', { name: cleanName(was.bed), bed: was.bed });
     if (was.status !== b.status) logEvent(b.status, b);
     if (b.paid !== was.paid) logEvent('paid', b, { amount: b.paid - was.paid });   // исправили сумму вниз — в журнале минус, иначе отчёт завышен
   } else {
@@ -385,6 +444,10 @@ function saveBooking() {
 // двухместная: кто уже записан на вторую кровать в эти даты, и что цена вводится на гостя
 function roomHint(bedId, from, to, n) {
   const r = allBeds().find(x => x.id === bedId)?.room;
+  if (r?.apt) {
+    const main = slotOf(bedId) > 1 && n > 0 && state.bookings.find(b => b.bed === `${r.id}-1` && b.from < to && from < b.to);
+    return slotOf(bedId) > 1 ? t().aptMateHint(main ? main.name : '—') : t().aptPriceHint;
+  }
   if (!r?.private || oneUnit(r)) return '';
   const mates = n > 0 ? state.bookings.filter(b => b.id !== editingId && b.bed !== bedId && b.bed.startsWith(r.id + '-') && b.from < to && from < b.to) : [];
   return [mates.length && t().roomMates(mates.map(b => b.name).join(', ')), t().pricePer].filter(Boolean).join(' · ');
@@ -397,12 +460,12 @@ function updateInfo() {
   $('#place-info').textContent = placeText(form.elements.bed.value);
   $('#room-info').textContent = roomHint(form.elements.bed.value, f, to, n);
   const price = +form.elements.price.value || 0, paid = +form.elements.paid.value || 0, cur = form.elements.currency.value;
-  const tmp = { price, from: f, to, currency: cur, birthDate: form.elements.birthDate.value, taxExempt: form.elements.taxExempt.checked };
+  const tmp = { price, bed: form.elements.bed.value, from: f, to, currency: cur, birthDate: form.elements.birthDate.value, taxExempt: form.elements.taxExempt.checked };
   const stay = price * Math.max(n, 0), tax = n > 0 ? taxOf(tmp) : 0, total = n > 0 ? totalOf(tmp) : 0;
   const info = $('#total-info');
   info.replaceChildren();
-  if (stay > 0) {
-    info.append(el('div', '', t().stayLine(n, price, stay, cur)));
+  if (stay > 0 || tax > 0) {
+    if (stay > 0) info.append(el('div', '', t().stayLine(n, price, stay, cur)));
     if (tax > 0) info.append(el('div', '', taxInTotal(tmp) ? t().taxLine(n, tax) : t().taxSep(n, tax)));
     else info.append(el('div', 'muted', form.elements.taxExempt.checked ? t().taxFree : t().taxChild));
     const line = el('div');
@@ -415,13 +478,14 @@ function updateInfo() {
   }
   const bl = blacklistMatch(form.elements.lastName.value, form.elements.firstName.value, form.elements.docNumber.value);
   const rm = allBeds().find(x => x.id === form.elements.bed.value)?.room, sx = form.elements.sex.value;
-  $('#form-warn').textContent = [bl && t().blWarn(bl.name, bl.reason), rm?.sex && sx && sx !== rm.sex && t().sexWarn(rm.name, sexWord(rm))].filter(Boolean).join(' ');
+  $('#form-warn').textContent = [bl && t().blWarn(bl.name, bl.reason), rm?.sex && sx && sx !== rm.sex && t().sexWarn(rm.name, sexWord(rm)), f && f <= todayStr() && to > todayStr() && form.elements.status.value !== 'out' && !(editingId && state.bookings.find(x => x.id === editingId)?.status === 'in') && dirtyHas(dirtyMap(), form.elements.bed.value) && t().cn.warn].filter(Boolean).join(' ');
   const miss = etMissing(Object.fromEntries(TEXT_FIELDS.map(k => [k, form.elements[k].value])));
   const et = $('#et-info');
   et.textContent = miss.length ? t().etMiss(miss.map(k => t().req[k]).join(', ')) : t().etOk;
   et.className = miss.length ? 'et miss' : 'et ok';
 }
 form.addEventListener('input', updateInfo);
+form.elements.bed.addEventListener('change', () => { if (!editingId && !form.elements.price.value) { for (const [k, v] of Object.entries(aptPrice(form.elements.bed.value))) form.elements[k].value = v; updateInfo(); } });
 
 form.addEventListener('submit', e => {
   e.preventDefault();
@@ -463,7 +527,8 @@ $('#print-karton').onclick = () => {
 function printKarton(b) {
   const h = state.hostel || {};
   const d = s => s ? fmtDate(s) : '';
-  const address = [h.name, h.street, [h.city, h.municipality && `општина ${h.municipality}`].filter(Boolean).join(', ')].filter(Boolean).join(', ');
+  const apt = aptOf(b.bed);   // у апартамента может быть свой адрес
+  const address = apt?.address ? [h.name, apt.address].filter(Boolean).join(', ') : [h.name, h.street, [h.city, h.municipality && `општина ${h.municipality}`].filter(Boolean).join(', ')].filter(Boolean).join(', ');
   const doc = [b.docType, b.docNumber].filter(Boolean).join(' ');
   const birth = [b.birthPlace, b.birthCountry].filter(Boolean).join(', ');
   const entry = [d(b.entryDate), b.entryPlace].filter(Boolean).join(', ');
@@ -537,6 +602,7 @@ $('#hostel-btn').onclick = openHostel;
 $('#cancel').onclick = () => dlg.close();
 $('#delete').onclick = () => {
   const b = state.bookings.find(x => x.id === editingId);
+  if (b && matesOf(b).length) return showError(t().aptDelMates);
   if (!b || !confirm(t().delConfirm(b.name))) return;
   logEvent('delete', b);
   state.bookings = state.bookings.filter(x => x.id !== editingId);
@@ -616,7 +682,7 @@ $('#rooms-save').onclick = () => {
   const err = m => { $('#rooms-error').textContent = m; };
   if (draft.floors.some(f => !f.name.trim())) return err(t().errFloorName);
   if (draft.rooms.some(r => !r.name.trim())) return err(t().errRoomName);
-  if (!draft.rooms.length) return err(t().errNoRooms);
+  if (!draft.rooms.some(r => !r.apt)) return err(t().errNoRooms);
   // Нельзя убрать койку, на которой есть заселения: иначе гость пропадёт из сетки.
   const kept = new Set(bedsOf({ ...draft }).map(b => b.id));
   const lost = state.bookings.filter(b => !kept.has(b.bed));

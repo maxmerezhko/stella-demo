@@ -3,7 +3,7 @@
 // Все имена, документы и телефоны выдуманы. Кнопка «Сбросить демо» возвращает исходную картину.
 'use strict';
 (function () {
-  const KEY = 'hostel.demo.v10';   // v10: комнаты и поля как на бланках Stella — у всех демо пересоздаётся
+  const KEY = 'hostel.demo.v11';   // v11: уборка и апартаменты — у всех демо пересоздаётся
   const seeded = localStorage.getItem(KEY) && localStorage.getItem(STORE_KEY);
   window.resetDemo = () => { localStorage.removeItem(STORE_KEY); localStorage.removeItem(KEY); sessionStorage.clear(); location.href = location.pathname; };
   if (seeded) return;
@@ -132,6 +132,19 @@
     }
   });
   bk.push(...past);
+  // уборка: вчера выехали с четырёх кроватей, одну уже убрали; на одну из оставшихся сегодня заезд
+  for (const i of [3, 5, 9, 37]) {
+    const g = past.filter(b => b.bed === beds[i].id).sort((x, y) => x.to < y.to ? 1 : -1)[0]; if (!g) continue;
+    L.push(ev('sh1', y, -1, 21, 10 + i % 40, 'out', g));
+    if (i === 5) L.push({ at: iso(0, h, 0), type: 'clean', name: t().room(beds[i].room.name), bed: g.bed, by: cur.who, shift: 'sh3' });
+  }
+  // апартаменты: в первом живут двое, второй забронирован. Всё выдумано
+  state.rooms.push({ id: 'a1', floorId: 'apt', apt: true, name: 'Apartman 1', address: '', beds: 4, price: 60, currency: 'EUR' }, { id: 'a2', floorId: 'apt', apt: true, name: 'Apartman 2', address: '', beds: 2, price: 45, currency: 'EUR' });
+  [['a1-1', 'HOFFMANN', 'PAUL', 'M', -1, 3, 'in', 60], ['a1-2', 'HOFFMANN', 'EVA', 'F', -1, 3, 'in', 0], ['a2-1', 'LARSEN', 'NILS', 'M', 2, 5, 'booked', 45]].forEach(([bed, lastName, firstName, sex, a, z, status, pr], i) => {
+    const c = i < 2 ? 'Njemačka' : 'Norveška', b = { id: 'apt' + i, lastName, firstName, name: `${lastName} ${firstName}`, sex, bed, from: D(a), to: D(z), status, price: pr, currency: pr ? 'EUR' : 'RSD', paid: status === 'in' ? pr * 4 : 0,
+      citizenship: c, birthCountry: c, birthPlace: c, birthDate: `198${i}-04-12`, docType: 'Пасош', docNumber: `AP${730114 + i * 7}`, entryDate: D(a), entryPlace: 'Aerodrom Nikola Tesla', source: 'direct', kartonAt: status === 'in' ? iso(a, 16, 0) : null };
+    bk.push(b); if (status === 'in') { L.push(ev('sh1', y, a, 16, i, 'in', b)); if (b.paid) { b.payMethod = 'card'; L.push(ev('sh1', y, a, 16, 5, 'paid', b, { amount: b.paid, method: 'card' })); } }
+  });
   state.log = L.sort((a, b) => a.at.localeCompare(b.at));
 
   state.lastExport = new Date().toISOString();

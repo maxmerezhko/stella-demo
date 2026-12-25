@@ -25,7 +25,7 @@ window.logEvent = function (type, b, extra = {}) {
 function payStatus() {
   const f = form.elements, L = t(), el = $('#pay-status'); if (!el) return;
   const n = f.from.value && f.to.value ? toDay(f.to.value) - toDay(f.from.value) : 0;
-  const tmp = { price: +f.price.value || 0, from: f.from.value, to: f.to.value, currency: f.currency.value, birthDate: f.birthDate.value, taxExempt: f.taxExempt.checked };
+  const tmp = { price: +f.price.value || 0, bed: f.bed.value, from: f.from.value, to: f.to.value, currency: f.currency.value, birthDate: f.birthDate.value, taxExempt: f.taxExempt.checked };
   const total = n > 0 ? totalOf(tmp) : 0, paid = +f.paid.value || 0, cur = f.currency.value;
   let cls = 'no', txt = L.psNo;
   if (total && paid >= total) { cls = 'ok'; txt = L.psFull; }
